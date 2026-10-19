@@ -1,0 +1,23 @@
+name: Engine CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Verify ZIP with Python stdlib
+        shell: bash
+        run: |
+          mkdir -p sample/models
+          printf 'demo' > sample/models/demo.txt
+          ./build/kirin_zip sample output.zip
+          python3 -c "import zipfile; z=zipfile.ZipFile('output.zip'); assert z.testzip() is None; assert z.read('models/demo.txt') == b'demo'"

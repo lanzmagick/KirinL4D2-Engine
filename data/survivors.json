@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "survivors": [
+    {"id": "nick", "name": "Nick", "model_stem": "survivor_gambler"},
+    {"id": "ellis", "name": "Ellis", "model_stem": "survivor_mechanic"},
+    {"id": "rochelle", "name": "Rochelle", "model_stem": "survivor_producer"},
+    {"id": "coach", "name": "Coach", "model_stem": "survivor_coach"},
+    {"id": "bill", "name": "Bill", "model_stem": "survivor_namvet"},
+    {"id": "zoey", "name": "Zoey", "model_stem": "survivor_teenangst"},
+    {"id": "francis", "name": "Francis", "model_stem": "survivor_biker"},
+    {"id": "louis", "name": "Louis", "model_stem": "survivor_manager"}
+  ]
+}
