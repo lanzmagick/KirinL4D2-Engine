@@ -2,7 +2,7 @@
 
 namespace kirin {
 inline constexpr int kEngineApiVersion = 1;
-inline constexpr const char* kEngineVersion = "0.1.0";
+inline constexpr const char* kEngineVersion = "0.2.0";
 
 // Pipeline stages below describe planned capabilities, not finished features.
 enum class PipelineStage {

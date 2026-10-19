@@ -21,3 +21,15 @@ jobs:
           printf 'demo' > sample/models/demo.txt
           ./build/kirin_zip sample output.zip
           python3 -c "import zipfile; z=zipfile.ZipFile('output.zip'); assert z.testzip() is None; assert z.read('models/demo.txt') == b'demo'"
+
+      - name: Check structural validator CLI
+        run: |
+          mkdir -p fixture/models/survivors fixture/materials/models/survivors
+          printf 'AddonInfo { }' > fixture/addoninfo.txt
+          printf 'fixture' > fixture/models/survivors/survivor_mechanic.mdl
+          printf 'fixture' > fixture/models/survivors/survivor_mechanic.vvd
+          printf 'fixture' > fixture/models/survivors/survivor_mechanic.dx90.vtx
+          printf 'fixture' > fixture/materials/models/survivors/body.vmt
+          ./build/kirin_validate fixture
+          ./build/kirin_zip fixture packaged.zip
+          python3 -c "import zipfile; z=zipfile.ZipFile('packaged.zip'); assert z.testzip() is None"

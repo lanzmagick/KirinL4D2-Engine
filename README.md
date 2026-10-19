@@ -35,3 +35,21 @@ Direktori addon boleh mengandungi `addoninfo.txt`, `models/`, `materials/` dan f
 Sasaran integrasi: API native berkunci versi (GDExtension atau Android bridge), tanpa Python runtime wajib. Kod dan data proprietari Valve tidak perlu dimasukkan ke repo.
 
 Lihat `docs/ROADMAP.md` untuk pelan pembangunan.
+
+
+## v0.2: Validator struktur addon
+
+`kirin_validate` menjalankan semakan asas sebelum ZIP dihantar ke alat ZIP→VPK milik pengguna.
+
+```sh
+./build/kirin_validate /path/to/prepared-addon
+./build/kirin_zip /path/to/prepared-addon /path/to/addon.zip
+```
+
+Validator menyemak:
+- `addoninfo.txt` pada root.
+- Sekurang-kurangnya satu `.mdl` dalam `models/`, beserta `.vvd` dan varian `.vtx`.
+- Laluan symlink dan nama bertindih yang hanya berbeza huruf besar/kecil.
+- Amaran jika fail `.vmt` tiada.
+
+**Had:** Semakan ini struktur sahaja. Ia tidak membuktikan fail binari Source betul, rig/animasi sesuai atau addon boleh dimainkan. Validator masih CLI desktop; Android bridge belum dibina. ZIP builder sedia ada masih boleh digunakan secara bebas, jadi jalankan validator dahulu.

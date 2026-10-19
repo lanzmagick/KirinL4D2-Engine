@@ -9,3 +9,10 @@
 7. **v1.0 - playable validation**: uji first-person arms, material, animasi dan load sebenar dalam L4D2.
 
 **Nota:** ZIP builder bukan compiler Source. VPK sengaja di luar skop kerana pengguna mempunyai alat ZIP→VPK sendiri.
+
+
+## Kemas kini v0.2
+
+- Validator struktur `addoninfo.txt`, model companions, collision dan symlink telah ditambah.
+- CLI `kirin_validate` memberi kod keluar bukan sifar untuk ralat.
+- Seterusnya: semakan metadata/material sebenar dan penghubung Android.
