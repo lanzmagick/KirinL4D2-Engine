@@ -1,55 +1,56 @@
 # KirinL4D2-Engine
 
-Enjin native C++ untuk projek **KirinL4D2-Studio** (Android). Sasaran akhir ialah membantu penyediaan model karakter Left 4 Dead 2 secara offline dan menghasilkan **ZIP**, bukan VPK.
+Enjin native C++ untuk **KirinL4D2-Studio** (Android). Sasaran akhirnya ialah
+membantu penyediaan model karakter Left 4 Dead 2 secara offline dan menghasilkan
+**ZIP**, bukan VPK.
 
-## Status v0.1 - asas enjin
+## Status v0.2 - validator + ZIP builder + C ABI
 
-Sudah dilaksanakan:
-- CMake / C++17 yang boleh dibina dan diuji di desktop.
-- Pembungkus ZIP format STORE (tanpa compression) untuk direktori addon yang **telah disiapkan**.
-- Pemeriksaan laluan fail ZIP untuk menghalang absolute path, path traversal dan nama duplikat.
-- Profil nama lapan survivor dalam `data/survivors.json`.
+Sudah tersedia:
+- C++17 / CMake static library dan shared library `libkirin_l4d2_engine.so`.
+- C ABI versi 1 untuk panggilan daripada GDExtension atau Android JNI adapter.
+- Validator struktur addon melalui API dan CLI `kirin_validate`.
+- ZIP32 builder untuk direktori addon yang telah disiapkan.
+- Perlindungan path traversal, symlink dan nama fail bertindih tanpa mengira huruf besar/kecil.
+- Unit tests untuk ZIP, validator dan shared C API.
 
-**Belum dilaksanakan:** import FBX/OBJ/VRM, auto body detection, auto rigging, skinning, conversion VTF/VMT, compilation MDL/VVD/VTX, first-person arms, integrasi Godot, binaan APK/Android NDK. Jangan anggap ZIP yang dihasilkan automatik sesuai dimainkan. CLI hanya membungkus fail addon yang telah siap.
+**Belum dilaksanakan:** import GLB/glTF/FBX/OBJ/VRM di Engine, auto body detection,
+auto rigging, skinning, conversion VTF/VMT, compilation MDL/VVD/VTX dan adapter
+Studio GDExtension/Android. ZIP hanya membungkus fail addon yang sudah siap;
+validator menyemak struktur, bukan kesahihan kandungan binari atau kebolehmainan.
 
-## Bina dan uji
+## Build dan test desktop
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
+cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-## Bungkus addon sedia ada
+## Build Android ARM64
 
-```sh
-./build/kirin_zip /path/to/addon_folder /path/to/output.zip
-```
+Lihat [`docs/STUDIO_INTEGRATION.md`](docs/STUDIO_INTEGRATION.md) untuk arahan
+membina shared library menggunakan Android NDK dan kontrak panggilan Studio.
 
-Direktori addon boleh mengandungi `addoninfo.txt`, `models/`, `materials/` dan fail lain yang relevan. ZIP mengekalkan struktur direktori relatif. Ia **tidak** memproses model mentah, menjalankan compiler Source atau membina VPK.
-
-## Pembahagian repo
-- **Engine** (repo ini): pemprosesan model, compiler Source (masa depan), validator, ZIP.
-- **Studio**: antaramuka Godot, import dan 3D preview, pemilihan survivor.
-
-Sasaran integrasi: API native berkunci versi (GDExtension atau Android bridge), tanpa Python runtime wajib. Kod dan data proprietari Valve tidak perlu dimasukkan ke repo.
-
-Lihat `docs/ROADMAP.md` untuk pelan pembangunan.
-
-
-## v0.2: Validator struktur addon
-
-`kirin_validate` menjalankan semakan asas sebelum ZIP dihantar ke alat ZIP→VPK milik pengguna.
+## CLI
 
 ```sh
 ./build/kirin_validate /path/to/prepared-addon
 ./build/kirin_zip /path/to/prepared-addon /path/to/addon.zip
 ```
 
-Validator menyemak:
-- `addoninfo.txt` pada root.
-- Sekurang-kurangnya satu `.mdl` dalam `models/`, beserta `.vvd` dan varian `.vtx`.
-- Laluan symlink dan nama bertindih yang hanya berbeza huruf besar/kecil.
-- Amaran jika fail `.vmt` tiada.
+API native disediakan dalam `include/kirin/c_api.h`. Studio perlu memeriksa
+`kirin_api_version()` dahulu, memanggil `kirin_validate_addon_json()` untuk laporan,
+dan hanya memanggil `kirin_build_addon_zip()` apabila perlu menghasilkan ZIP.
 
-**Had:** Semakan ini struktur sahaja. Ia tidak membuktikan fail binari Source betul, rig/animasi sesuai atau addon boleh dimainkan. Validator masih CLI desktop; Android bridge belum dibina. ZIP builder sedia ada masih boleh digunakan secara bebas, jadi jalankan validator dahulu.
+## Pembahagian repo
+
+- **Engine** (repo ini): API native, pemeriksaan addon, ZIP dan seterusnya pipeline
+  pemprosesan model/compiler Source.
+- **Studio**: UI Godot, file picker, import/preview 3D dan adapter GDExtension/JNI.
+
+VPK kekal di luar skop kerana pengguna mempunyai alat ZIP→VPK sendiri. Kod/data
+proprietari Valve tidak perlu dimasukkan ke repo.
+
+Lihat [`docs/ROADMAP.md`](docs/ROADMAP.md) dan
+[`docs/STUDIO_INTEGRATION.md`](docs/STUDIO_INTEGRATION.md).

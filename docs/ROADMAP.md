@@ -10,9 +10,18 @@
 
 **Nota:** ZIP builder bukan compiler Source. VPK sengaja di luar skop kerana pengguna mempunyai alat ZIP→VPK sendiri.
 
+## Status sambungan Studio (15 November 2026)
 
-## Kemas kini v0.2
+- [x] C ABI versi 1 ditambah sebagai kontrak stabil untuk Engine ↔ Studio.
+- [x] Validator addon boleh dipanggil melalui API native dan memberi laporan JSON.
+- [x] ZIP builder boleh dipanggil melalui API native dan menolak addon yang gagal validasi.
+- [x] Shared library disediakan untuk sasaran Android/GDExtension.
+- [ ] Bina dan uji shared library ARM64 menggunakan Android NDK.
+- [ ] Tambah adapter GDExtension atau Android JNI di repo Studio.
 
-- Validator struktur `addoninfo.txt`, model companions, collision dan symlink telah ditambah.
-- CLI `kirin_validate` memberi kod keluar bukan sifar untuk ralat.
-- Seterusnya: semakan metadata/material sebenar dan penghubung Android.
+## Fasa v0.3 - kerja seterusnya
+
+- Import GLB/glTF dalam Engine dan pemeriksaan mesh/skeleton tanpa bergantung pada UI.
+- Tambah ujian fail model sebenar serta fail rosak/truncated.
+- Cross-build ARM64 Android dan jalankan ujian pada peranti sasaran.
+- Pastikan API C ABI dikekalkan serasi; naikkan API version hanya untuk perubahan yang memecahkan kontrak.
