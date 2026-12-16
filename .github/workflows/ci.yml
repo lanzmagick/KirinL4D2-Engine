@@ -2,7 +2,6 @@ name: Engine CI
 on:
   push:
   pull_request:
-
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -21,7 +20,6 @@ jobs:
           printf 'demo' > sample/models/demo.txt
           ./build/kirin_zip sample output.zip
           python3 -c "import zipfile; z=zipfile.ZipFile('output.zip'); assert z.testzip() is None; assert z.read('models/demo.txt') == b'demo'"
-
       - name: Check structural validator CLI
         run: |
           mkdir -p fixture/models/survivors fixture/materials/models/survivors
@@ -33,3 +31,26 @@ jobs:
           ./build/kirin_validate fixture
           ./build/kirin_zip fixture packaged.zip
           python3 -c "import zipfile; z=zipfile.ZipFile('packaged.zip'); assert z.testzip() is None"
+      - name: Check GLB model inspector CLI
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          source = {
+              "asset": {"version": "2.0"}, "scene": 0,
+              "scenes": [{"nodes": [0]}],
+              "nodes": [{"mesh": 0, "skin": 0, "children": [1]}, {"name": "root_joint"}],
+              "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+              "skins": [{"joints": [1]}], "buffers": [{"byteLength": 36}],
+              "bufferViews": [{"buffer": 0, "byteLength": 36}],
+              "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3,
+                             "type": "VEC3", "min": [0,0,0], "max": [1,1,1]}],
+          }
+          payload = json.dumps(source, separators=(",", ":")).encode()
+          payload += b" " * ((-len(payload)) % 4)
+          binary = bytes(36)
+          glb = (struct.pack("<III", 0x46546C67, 2, 12+8+len(payload)+8+len(binary))
+                 + struct.pack("<II", len(payload), 0x4E4F534A) + payload
+                 + struct.pack("<II", len(binary), 0x004E4942) + binary)
+          open("fixture.glb", "wb").write(glb)
+          PY
+          ./build/kirin_model_inspect fixture.glb

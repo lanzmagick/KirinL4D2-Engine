@@ -1,56 +1,50 @@
 # KirinL4D2-Engine
 
-Enjin native C++ untuk **KirinL4D2-Studio** (Android). Sasaran akhirnya ialah
+Enjin native C++ untuk KirinL4D2-Studio (Android). Sasaran akhirnya ialah
 membantu penyediaan model karakter Left 4 Dead 2 secara offline dan menghasilkan
-**ZIP**, bukan VPK.
+ZIP, bukan VPK.
 
-## Status v0.2 - validator + ZIP builder + C ABI
+## Status v0.3.0 - glTF/GLB metadata inspector
 
 Sudah tersedia:
-- C++17 / CMake static library dan shared library `libkirin_l4d2_engine.so`.
-- C ABI versi 1 untuk panggilan daripada GDExtension atau Android JNI adapter.
-- Validator struktur addon melalui API dan CLI `kirin_validate`.
-- ZIP32 builder untuk direktori addon yang telah disiapkan.
-- Perlindungan path traversal, symlink dan nama fail bertindih tanpa mengira huruf besar/kecil.
-- Unit tests untuk ZIP, validator dan shared C API.
+- C++17 / CMake static library dan shared library libkirin_l4d2_engine.so.
+- C ABI versi 1 untuk GDExtension atau Android JNI adapter.
+- Validator struktur addon dan ZIP32 builder.
+- Pemeriksa metadata glTF 2.0 dan GLB 2.0 melalui API native dan CLI.
+- Statistik mesh, primitive, vertex, triangle, node, scene, skin, joint, material
+  dan animation.
+- Had saiz fail model 256 MiB, had token JSON, penolakan symlink dan validasi
+  struktur sebelum metadata model dibaca.
+- Ujian untuk glTF/GLB, JSON rosak, versi tidak disokong dan C API.
 
-**Belum dilaksanakan:** import GLB/glTF/FBX/OBJ/VRM di Engine, auto body detection,
-auto rigging, skinning, conversion VTF/VMT, compilation MDL/VVD/VTX dan adapter
-Studio GDExtension/Android. ZIP hanya membungkus fail addon yang sudah siap;
-validator menyemak struktur, bukan kesahihan kandungan binari atau kebolehmainan.
+**Belum dilaksanakan:** pembacaan/dekod buffer binari, preview/import mesh,
+FBX/OBJ/VRM, auto body detection, auto rigging, skinning, conversion VTF/VMT,
+compilation MDL/VVD/VTX dan adapter Studio GDExtension/Android. Pemeriksa model
+ini membaca metadata sahaja; ia tidak membuktikan geometri binari lengkap atau
+model boleh dimainkan.
 
 ## Build dan test desktop
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
-
-## Build Android ARM64
-
-Lihat [`docs/STUDIO_INTEGRATION.md`](docs/STUDIO_INTEGRATION.md) untuk arahan
-membina shared library menggunakan Android NDK dan kontrak panggilan Studio.
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --parallel
+    ctest --test-dir build --output-on-failure
 
 ## CLI
 
-```sh
-./build/kirin_validate /path/to/prepared-addon
-./build/kirin_zip /path/to/prepared-addon /path/to/addon.zip
-```
+    ./build/kirin_validate /path/to/prepared-addon
+    ./build/kirin_zip /path/to/prepared-addon /path/to/addon.zip
+    ./build/kirin_model_inspect /path/to/model.glb
 
-API native disediakan dalam `include/kirin/c_api.h`. Studio perlu memeriksa
-`kirin_api_version()` dahulu, memanggil `kirin_validate_addon_json()` untuk laporan,
-dan hanya memanggil `kirin_build_addon_zip()` apabila perlu menghasilkan ZIP.
+API native disediakan dalam include/kirin/c_api.h. Studio memeriksa
+kirin_api_version(), memanggil kirin_inspect_model_json() untuk laporan model,
+kirin_validate_addon_json() untuk semakan addon dan kirin_build_addon_zip()
+untuk menghasilkan ZIP.
 
 ## Pembahagian repo
 
-- **Engine** (repo ini): API native, pemeriksaan addon, ZIP dan seterusnya pipeline
-  pemprosesan model/compiler Source.
-- **Studio**: UI Godot, file picker, import/preview 3D dan adapter GDExtension/JNI.
+- Engine: API native, pemeriksaan model/addon, ZIP dan pipeline Source masa depan.
+- Studio: UI Godot, file picker, import/preview 3D dan adapter GDExtension/JNI.
 
 VPK kekal di luar skop kerana pengguna mempunyai alat ZIP→VPK sendiri. Kod/data
 proprietari Valve tidak perlu dimasukkan ke repo.
-
-Lihat [`docs/ROADMAP.md`](docs/ROADMAP.md) dan
-[`docs/STUDIO_INTEGRATION.md`](docs/STUDIO_INTEGRATION.md).
+Lihat docs/ROADMAP.md dan docs/STUDIO_INTEGRATION.md.

@@ -1,198 +1,114 @@
 #include "kirin/c_api.h"
-
 #include "kirin/addon_validator.hpp"
 #include "kirin/engine.hpp"
+#include "kirin/model_inspector.hpp"
 #include "kirin/zip.hpp"
-
-#include <filesystem>
 #include <algorithm>
 #include <exception>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
-
-static_assert(kirin::kEngineApiVersion == KIRIN_ENGINE_API_VERSION,
-              "The C ABI version must match the native Engine API version");
-
+static_assert(kirin::kEngineApiVersion==KIRIN_ENGINE_API_VERSION,"C ABI version mismatch");
 namespace {
-namespace fs = std::filesystem;
-
-void write_message(char* destination, size_t capacity, const std::string& message) noexcept {
-    if (destination == nullptr || capacity == 0) return;
-    const size_t count = message.size() < capacity - 1 ? message.size() : capacity - 1;
-    if (count != 0) destination[0] = '\0';
-    for (size_t i = 0; i < count; ++i) destination[i] = message[i];
-    destination[count] = '\0';
+namespace fs=std::filesystem;
+void write_message(char* d,size_t c,const std::string& s) noexcept {
+    if(!d||!c)return; const size_t n=s.size()<c-1?s.size():c-1;
+    for(size_t i=0;i<n;++i)d[i]=s[i]; d[n]='\0';
 }
-
-std::string json_escape(const std::string& value) {
-    std::ostringstream out;
-    for (unsigned char ch : value) {
-        switch (ch) {
-        case '"': out << "\\\""; break;
-        case '\\': out << "\\\\"; break;
-        case '\b': out << "\\b"; break;
-        case '\f': out << "\\f"; break;
-        case '\n': out << "\\n"; break;
-        case '\r': out << "\\r"; break;
-        case '\t': out << "\\t"; break;
-        default:
-            if (ch < 0x20) {
-                static const char hex[] = "0123456789abcdef";
-                out << "\\u00" << hex[(ch >> 4) & 0x0f] << hex[ch & 0x0f];
-            } else {
-                out << static_cast<char>(ch);
-            }
-        }
+std::string escape_json(const std::string& s) {
+    std::ostringstream o;
+    for(unsigned char c:s) switch(c) {
+    case '"':o<<"\\\"";break; case '\\':o<<"\\\\";break; case '\b':o<<"\\b";break;
+    case '\f':o<<"\\f";break; case '\n':o<<"\\n";break; case '\r':o<<"\\r";break;
+    case '\t':o<<"\\t";break;
+    default: if(c<0x20){static const char h[]="0123456789abcdef";o<<"\\u00"<<h[c>>4]<<h[c&15];}
+             else o<<static_cast<char>(c);
     }
-    return out.str();
+    return o.str();
 }
-
-std::string report_json(const kirin::addon::Report& report) {
-    std::ostringstream out;
-    out << "{\"valid\":" << (report.valid() ? "true" : "false")
-        << ",\"model_count\":" << report.model_count
-        << ",\"material_count\":" << report.material_count
-        << ",\"error_count\":" << report.error_count()
-        << ",\"issues\":[";
-    for (size_t i = 0; i < report.issues.size(); ++i) {
-        const auto& issue = report.issues[i];
-        if (i != 0) out << ',';
-        out << "{\"severity\":\""
-            << (issue.severity == kirin::addon::Severity::Error ? "error" : "warning")
-            << "\",\"code\":\"" << json_escape(issue.code)
-            << "\",\"message\":\"" << json_escape(issue.message) << "\"}";
-    }
-    out << "]}";
-    return out.str();
+std::string addon_json(const kirin::addon::Report& r) {
+    std::ostringstream o;
+    o<<"{\"valid\":"<<(r.valid()?"true":"false")<<",\"model_count\":"<<r.model_count
+     <<",\"material_count\":"<<r.material_count<<",\"error_count\":"<<r.error_count()<<",\"issues\":[";
+    for(size_t i=0;i<r.issues.size();++i){const auto& x=r.issues[i];if(i)o<<',';
+        o<<"{\"severity\":\""<<(x.severity==kirin::addon::Severity::Error?"error":"warning")
+         <<"\",\"code\":\""<<escape_json(x.code)<<"\",\"message\":\""<<escape_json(x.message)<<"\"}";}
+    o<<"]}";return o.str();
 }
-
-bool path_is_inside(const fs::path& child, const fs::path& parent) {
-    const fs::path relative = child.lexically_relative(parent);
-    if (relative.empty() || relative.is_absolute()) return false;
-    const auto first = *relative.begin();
-    return first != "..";
+std::string model_json(const kirin::model::Report& r) {
+    std::ostringstream o;
+    o<<"{\"valid\":"<<(r.valid()?"true":"false")<<",\"format\":\""<<escape_json(r.format)
+     <<"\",\"mesh_count\":"<<r.mesh_count<<",\"primitive_count\":"<<r.primitive_count
+     <<",\"vertex_count\":"<<r.vertex_count<<",\"triangle_count\":"<<r.triangle_count
+     <<",\"node_count\":"<<r.node_count<<",\"scene_count\":"<<r.scene_count
+     <<",\"skin_count\":"<<r.skin_count<<",\"joint_count\":"<<r.joint_count
+     <<",\"skinned_mesh_count\":"<<r.skinned_mesh_count<<",\"material_count\":"<<r.material_count
+     <<",\"animation_count\":"<<r.animation_count<<",\"error_count\":"<<r.error_count()<<",\"issues\":[";
+    for(size_t i=0;i<r.issues.size();++i){const auto& x=r.issues[i];if(i)o<<',';
+        o<<"{\"severity\":\""<<(x.severity==kirin::model::Severity::Error?"error":"warning")
+         <<"\",\"code\":\""<<escape_json(x.code)<<"\",\"message\":\""<<escape_json(x.message)<<"\"}";}
+    o<<"]}";return o.str();
 }
-
-kirin_status package_error(kirin_status status, char* error, size_t error_capacity,
-                           const std::string& message) noexcept {
-    write_message(error, error_capacity, message);
-    return status;
+bool path_inside(const fs::path& child,const fs::path& parent) {
+    const auto rel=child.lexically_relative(parent);
+    return !rel.empty()&&!rel.is_absolute()&&*rel.begin()!="..";
 }
-} // namespace
-
+kirin_status package_error(kirin_status s,char* e,size_t n,const std::string& m) noexcept {
+    write_message(e,n,m);return s;
+}
+}
 extern "C" {
+int kirin_api_version(void){return KIRIN_ENGINE_API_VERSION;}
+const char* kirin_engine_version(void){return kirin::engine_version();}
 
-int kirin_api_version(void) {
-    return KIRIN_ENGINE_API_VERSION;
+kirin_status kirin_validate_addon_json(const char* dir,char* out,size_t cap,size_t* required,char* err,size_t errcap){
+    if(required)*required=0;if(err&&errcap)err[0]='\0';
+    if(!dir||!dir[0]||!required||(!out&&cap)){write_message(err,errcap,"Invalid addon directory or output buffer");return KIRIN_STATUS_INVALID_ARGUMENT;}
+    try{const auto r=kirin::addon::inspect(fs::path(dir));const auto j=addon_json(r);*required=j.size()+1;
+        if(!out||cap<*required)return KIRIN_STATUS_BUFFER_TOO_SMALL;write_message(out,cap,j);
+        return r.valid()?KIRIN_STATUS_OK:KIRIN_STATUS_VALIDATION_FAILED;
+    }catch(const std::exception& e){write_message(err,errcap,e.what());return KIRIN_STATUS_INTERNAL_ERROR;}
+    catch(...){write_message(err,errcap,"Unknown native engine error");return KIRIN_STATUS_INTERNAL_ERROR;}
 }
 
-const char* kirin_engine_version(void) {
-    return kirin::engine_version();
+kirin_status kirin_inspect_model_json(const char* path,char* out,size_t cap,size_t* required,char* err,size_t errcap){
+    if(required)*required=0;if(err&&errcap)err[0]='\0';
+    if(!path||!path[0]||!required||(!out&&cap)){write_message(err,errcap,"Invalid model file or output buffer");return KIRIN_STATUS_INVALID_ARGUMENT;}
+    try{const auto r=kirin::model::inspect(fs::path(path));const auto j=model_json(r);*required=j.size()+1;
+        if(!out||cap<*required)return KIRIN_STATUS_BUFFER_TOO_SMALL;write_message(out,cap,j);
+        return r.valid()?KIRIN_STATUS_OK:KIRIN_STATUS_VALIDATION_FAILED;
+    }catch(const std::exception& e){write_message(err,errcap,e.what());return KIRIN_STATUS_INTERNAL_ERROR;}
+    catch(...){write_message(err,errcap,"Unknown model inspection error");return KIRIN_STATUS_INTERNAL_ERROR;}
 }
 
-kirin_status kirin_validate_addon_json(
-    const char* addon_directory,
-    char* output,
-    size_t output_capacity,
-    size_t* required_capacity,
-    char* error,
-    size_t error_capacity) {
-    if (required_capacity != nullptr) *required_capacity = 0;
-    if (error != nullptr && error_capacity > 0) error[0] = '\0';
-    if (addon_directory == nullptr || addon_directory[0] == '\0' ||
-        required_capacity == nullptr || (output == nullptr && output_capacity != 0)) {
-        write_message(error, error_capacity, "Invalid addon directory or output buffer");
-        return KIRIN_STATUS_INVALID_ARGUMENT;
-    }
-
-    try {
-        const auto report = kirin::addon::inspect(fs::path(addon_directory));
-        const std::string json = report_json(report);
-        const size_t needed = json.size() + 1;
-        if (required_capacity != nullptr) *required_capacity = needed;
-        if (output == nullptr || output_capacity < needed) {
-            return KIRIN_STATUS_BUFFER_TOO_SMALL;
-        }
-        write_message(output, output_capacity, json);
-        return report.valid() ? KIRIN_STATUS_OK : KIRIN_STATUS_VALIDATION_FAILED;
-    } catch (const std::exception& exception) {
-        write_message(error, error_capacity, exception.what());
-        return KIRIN_STATUS_INTERNAL_ERROR;
-    } catch (...) {
-        write_message(error, error_capacity, "Unknown native engine error");
-        return KIRIN_STATUS_INTERNAL_ERROR;
-    }
-}
-
-kirin_status kirin_build_addon_zip(
-    const char* addon_directory,
-    const char* output_zip,
-    char* error,
-    size_t error_capacity) {
-    if (error != nullptr && error_capacity > 0) error[0] = '\0';
-    if (addon_directory == nullptr || addon_directory[0] == '\0' ||
-        output_zip == nullptr || output_zip[0] == '\0') {
-        return package_error(KIRIN_STATUS_INVALID_ARGUMENT, error, error_capacity,
-                             "Addon directory and output ZIP path are required");
-    }
-
-    try {
-        const fs::path input_root(addon_directory);
-        if (fs::is_symlink(fs::symlink_status(input_root))) {
-            return package_error(KIRIN_STATUS_VALIDATION_FAILED, error, error_capacity,
-                                 "Addon root must not be a symbolic link");
-        }
-        const fs::path root = fs::canonical(input_root);
-        if (!fs::is_directory(root)) {
-            return package_error(KIRIN_STATUS_IO_ERROR, error, error_capacity,
-                                 "Addon path is not a directory");
-        }
-        const fs::path destination = fs::weakly_canonical(fs::absolute(fs::path(output_zip)));
-        if (path_is_inside(destination, root)) {
-            return package_error(KIRIN_STATUS_INVALID_ARGUMENT, error, error_capacity,
-                                 "Output ZIP must be outside the addon directory");
-        }
-
-        const auto report = kirin::addon::inspect(root);
-        if (!report.valid()) {
-            return package_error(KIRIN_STATUS_VALIDATION_FAILED, error, error_capacity,
-                                 "Addon validation failed; call kirin_validate_addon_json for details");
-        }
-
+kirin_status kirin_build_addon_zip(const char* dir,const char* zip,char* err,size_t errcap){
+    if(err&&errcap)err[0]='\0';
+    if(!dir||!dir[0]||!zip||!zip[0])return package_error(KIRIN_STATUS_INVALID_ARGUMENT,err,errcap,"Addon directory and output ZIP path are required");
+    try{
+        const fs::path input(dir);
+        if(fs::is_symlink(fs::symlink_status(input)))return package_error(KIRIN_STATUS_VALIDATION_FAILED,err,errcap,"Addon root must not be a symbolic link");
+        const fs::path root=fs::canonical(input);
+        if(!fs::is_directory(root))return package_error(KIRIN_STATUS_IO_ERROR,err,errcap,"Addon path is not a directory");
+        const fs::path destination=fs::weakly_canonical(fs::absolute(fs::path(zip)));
+        if(path_inside(destination,root))return package_error(KIRIN_STATUS_INVALID_ARGUMENT,err,errcap,"Output ZIP must be outside the addon directory");
+        const auto report=kirin::addon::inspect(root);
+        if(!report.valid())return package_error(KIRIN_STATUS_VALIDATION_FAILED,err,errcap,"Addon validation failed; call kirin_validate_addon_json for details");
         std::vector<kirin::zip::Entry> entries;
-        for (const auto& entry : fs::recursive_directory_iterator(root)) {
-            const auto status = entry.symlink_status();
-            if (fs::is_symlink(status)) {
-                return package_error(KIRIN_STATUS_VALIDATION_FAILED, error, error_capacity,
-                                     "Symbolic links are not supported in addon packages");
-            }
-            if (fs::is_directory(status)) continue;
-            if (!fs::is_regular_file(status)) {
-                return package_error(KIRIN_STATUS_VALIDATION_FAILED, error, error_capacity,
-                                     "Addon contains an unsupported filesystem entry");
-            }
-            const fs::path relative = entry.path().lexically_relative(root);
-            entries.push_back({entry.path(), relative.generic_string()});
+        for(const auto& entry:fs::recursive_directory_iterator(root)){
+            const auto st=entry.symlink_status();
+            if(fs::is_symlink(st))return package_error(KIRIN_STATUS_VALIDATION_FAILED,err,errcap,"Symbolic links are not supported in addon packages");
+            if(fs::is_directory(st))continue;
+            if(!fs::is_regular_file(st))return package_error(KIRIN_STATUS_VALIDATION_FAILED,err,errcap,"Addon contains an unsupported filesystem entry");
+            entries.push_back({entry.path(),entry.path().lexically_relative(root).generic_string()});
         }
-        std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-            return left.archive_path < right.archive_path;
-        });
-
+        std::sort(entries.begin(),entries.end(),[](const auto& a,const auto& b){return a.archive_path<b.archive_path;});
         std::string zip_error;
-        if (!kirin::zip::write_archive(entries, destination, zip_error)) {
-            return package_error(KIRIN_STATUS_IO_ERROR, error, error_capacity, zip_error);
-        }
+        if(!kirin::zip::write_archive(entries,destination,zip_error))return package_error(KIRIN_STATUS_IO_ERROR,err,errcap,zip_error);
         return KIRIN_STATUS_OK;
-    } catch (const fs::filesystem_error& exception) {
-        return package_error(KIRIN_STATUS_IO_ERROR, error, error_capacity, exception.what());
-    } catch (const std::exception& exception) {
-        return package_error(KIRIN_STATUS_INTERNAL_ERROR, error, error_capacity, exception.what());
-    } catch (...) {
-        return package_error(KIRIN_STATUS_INTERNAL_ERROR, error, error_capacity,
-                             "Unknown native engine error");
-    }
+    }catch(const fs::filesystem_error& e){return package_error(KIRIN_STATUS_IO_ERROR,err,errcap,e.what());}
+    catch(const std::exception& e){return package_error(KIRIN_STATUS_INTERNAL_ERROR,err,errcap,e.what());}
+    catch(...){return package_error(KIRIN_STATUS_INTERNAL_ERROR,err,errcap,"Unknown native engine error");}
 }
-
-} // extern "C"
+}

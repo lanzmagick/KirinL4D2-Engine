@@ -1,19 +1,10 @@
 #pragma once
-
 namespace kirin {
 inline constexpr int kEngineApiVersion = 1;
-inline constexpr const char* kEngineVersion = "0.2.0";
-
-// Pipeline stages below describe planned capabilities, not finished features.
+inline constexpr const char* kEngineVersion = "0.3.0";
 enum class PipelineStage {
-    ImportModel,
-    DetectBody,
-    MapSkeleton,
-    SkinMesh,
-    PrepareMaterials,
-    CompileSourceModel,
-    PackageZip
+    ImportModel, InspectMesh, InspectSkeleton, DetectBody, MapSkeleton,
+    SkinMesh, PrepareMaterials, CompileSourceModel, PackageZip
 };
-
 const char* engine_version() noexcept;
 }
