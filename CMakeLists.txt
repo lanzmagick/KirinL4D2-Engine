@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(KirinL4D2Engine VERSION 0.3.2 LANGUAGES CXX)
+project(KirinL4D2Engine VERSION 0.3.3 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -13,6 +13,7 @@ add_library(kirin_l4d2_engine STATIC
     src/addon_validator.cpp
     src/model_inspector.cpp
     src/model_exporter.cpp
+        src/smd_validator.cpp
     src/cgltf_impl.cpp
     src/c_api.cpp
 )
@@ -24,7 +25,8 @@ set_target_properties(kirin_l4d2_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(KIRIN_BUILD_SHARED)
     add_library(kirin_l4d2_engine_shared SHARED
         src/engine.cpp src/zip.cpp src/addon_validator.cpp
-        src/model_inspector.cpp src/model_exporter.cpp src/cgltf_impl.cpp src/c_api.cpp)
+        src/model_inspector.cpp src/model_exporter.cpp
+        src/smd_validator.cpp src/cgltf_impl.cpp src/c_api.cpp)
     target_include_directories(kirin_l4d2_engine_shared PUBLIC include PRIVATE third_party/cgltf)
     target_compile_features(kirin_l4d2_engine_shared PUBLIC cxx_std_17)
     target_compile_definitions(kirin_l4d2_engine_shared PRIVATE KIRIN_ENGINE_BUILD)
@@ -41,6 +43,8 @@ if(KIRIN_BUILD_CLI)
     target_link_libraries(kirin_model_inspect PRIVATE kirin_l4d2_engine)
     add_executable(kirin_model_export tools/kirin_model_export.cpp)
     target_link_libraries(kirin_model_export PRIVATE kirin_l4d2_engine)
+    add_executable(kirin_validate_smd tools/kirin_validate_smd.cpp)
+    target_link_libraries(kirin_validate_smd PRIVATE kirin_l4d2_engine)
 endif()
 
 if(KIRIN_BUILD_TESTS)

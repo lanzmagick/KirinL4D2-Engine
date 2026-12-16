@@ -84,3 +84,6 @@ jobs:
           grep -q '^triangles$' export/ci_fixture.smd
           grep -q '^\$modelname "models/kirin/ci_fixture.mdl"$' export/ci_fixture.qc
           grep -q '^\$body "body" "ci_fixture.smd"$' export/ci_fixture.qc
+
+      - name: Validate generated SMD output
+        run: ./build/kirin_validate_smd export/ci_fixture.smd

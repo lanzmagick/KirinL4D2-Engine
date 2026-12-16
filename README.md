@@ -4,7 +4,7 @@ Enjin native C++ untuk KirinL4D2-Studio (Android). Matlamatnya ialah menyediakan
 pipeline model karakter Left 4 Dead 2 secara offline dan menghasilkan ZIP untuk
 alat ZIP→VPK milik pengguna.
 
-## Status v0.3.2 - Source reference export
+## Status v0.3.3 - Source export and self-validation
 
 Sudah tersedia:
 - C++17 / CMake static library dan shared library libkirin_l4d2_engine.so.
