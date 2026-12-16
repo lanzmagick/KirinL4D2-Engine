@@ -1,63 +1,122 @@
 #include "kirin/c_api.h"
 #include "kirin/model_inspector.hpp"
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
-namespace fs = std::filesystem;
+namespace fs=std::filesystem;
 namespace {
-const std::string kJson =
- R"json({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"skin":0,"children":[1]},{"name":"root_joint"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"skins":[{"joints":[1]}],"buffers":[{"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","byteLength":36}],"bufferViews":[{"buffer":0,"byteLength":36}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,1]}]})json";
-bool write_text(const fs::path& p, const std::string& s) {
-    std::ofstream o(p, std::ios::binary); o.write(s.data(), static_cast<std::streamsize>(s.size()));
-    return static_cast<bool>(o);
+void u16(std::vector<unsigned char>& out,std::uint16_t v){out.push_back(v&255U);out.push_back((v>>8U)&255U);}
+void f32(std::vector<unsigned char>& out,float v){
+    std::uint32_t bits=0;std::memcpy(&bits,&v,sizeof(bits));
+    for(unsigned n=0;n<4;++n)out.push_back(static_cast<unsigned char>((bits>>(n*8U))&255U));
 }
-void put_u32(std::ofstream& o, std::uint32_t v) {
-    const char b[4] = {static_cast<char>(v), static_cast<char>(v >> 8U),
-        static_cast<char>(v >> 16U), static_cast<char>(v >> 24U)};
-    o.write(b, sizeof(b));
+std::string b64(const std::vector<unsigned char>& data){
+    static constexpr char a[]="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;out.reserve(((data.size()+2)/3)*4);
+    for(std::size_t i=0;i<data.size();i+=3){
+        const std::uint32_t x=data[i],y=i+1<data.size()?data[i+1]:0,z=i+2<data.size()?data[i+2]:0;
+        const std::uint32_t v=(x<<16U)|(y<<8U)|z;
+        out.push_back(a[(v>>18U)&63U]);out.push_back(a[(v>>12U)&63U]);
+        out.push_back(i+1<data.size()?a[(v>>6U)&63U]:'=');
+        out.push_back(i+2<data.size()?a[v&63U]:'=');
+    }return out;
 }
-bool write_glb(const fs::path& p, std::string json) {
-    while (json.size() % 4) json.push_back(' ');
-    constexpr std::uint32_t jt=0x4e4f534aU, bt=0x004e4942U, bs=36U;
-    const auto js=static_cast<std::uint32_t>(json.size()), total=12U+8U+js+8U+bs;
-    std::ofstream o(p, std::ios::binary); if (!o) return false;
-    put_u32(o,0x46546c67U); put_u32(o,2U); put_u32(o,total);
-    put_u32(o,js); put_u32(o,jt); o.write(json.data(), static_cast<std::streamsize>(json.size()));
-    put_u32(o,bs); put_u32(o,bt);
-    const std::vector<char> bin(bs,'\0'); o.write(bin.data(),static_cast<std::streamsize>(bin.size()));
-    return static_cast<bool>(o);
+std::vector<unsigned char> binary(bool bad=false){
+    std::vector<unsigned char> b;
+    const float p[]={0,0,0,1,0,0,0,1,0};for(float x:p)f32(b,x);
+    const float n[]={0,0,1,0,0,1,0,0,1};for(float x:n)f32(b,x);
+    const float uv[]={0,0,1,0,0,1};for(float x:uv)f32(b,x);
+    for(int i=0;i<12;++i)b.push_back(0);
+    const float w[]={1,0,0,0,1,0,0,0,1,0,0,0};for(float x:w)f32(b,x);
+    u16(b,0);u16(b,1);u16(b,bad?99:2);return b;
+}
+std::string json(const std::string& uri,std::size_t size){
+    std::string buffer=R"json({"byteLength":)json"+std::to_string(size);
+    if(!uri.empty())buffer+=R"json(,"uri":")json"+uri+'"';buffer+='}';
+    return R"json({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+"nodes":[{"mesh":0,"skin":0,"children":[1]},{"name":"root_joint"}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,
+"JOINTS_0":3,"WEIGHTS_0":4},"indices":5}]}],"skins":[{"joints":[1]}],
+"buffers":[)json"+buffer+R"json(],"bufferViews":[
+{"buffer":0,"byteOffset":0,"byteLength":36,"target":34962},
+{"buffer":0,"byteOffset":36,"byteLength":36,"target":34962},
+{"buffer":0,"byteOffset":72,"byteLength":24,"target":34962},
+{"buffer":0,"byteOffset":96,"byteLength":12,"target":34962},
+{"buffer":0,"byteOffset":108,"byteLength":48,"target":34962},
+{"buffer":0,"byteOffset":156,"byteLength":6,"target":34963}],
+"accessors":[
+{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},
+{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"},
+{"bufferView":3,"componentType":5121,"count":3,"type":"VEC4"},
+{"bufferView":4,"componentType":5126,"count":3,"type":"VEC4"},
+{"bufferView":5,"componentType":5123,"count":3,"type":"SCALAR"}]})json";
+}
+bool text_file(const fs::path& p,const std::string& s){
+    std::ofstream o(p,std::ios::binary);o.write(s.data(),static_cast<std::streamsize>(s.size()));return !!o;
+}
+bool bin_file(const fs::path& p,const std::vector<unsigned char>& b){
+    std::ofstream o(p,std::ios::binary);o.write(reinterpret_cast<const char*>(b.data()),static_cast<std::streamsize>(b.size()));return !!o;
+}
+void u32(std::ofstream& o,std::uint32_t v){
+    const char b[4]={static_cast<char>(v),static_cast<char>(v>>8U),static_cast<char>(v>>16U),static_cast<char>(v>>24U)};
+    o.write(b,sizeof(b));
+}
+bool glb_file(const fs::path& p,std::string j,const std::vector<unsigned char>& source){
+    while(j.size()%4)j.push_back(' ');
+    auto b=source;while(b.size()%4)b.push_back(0);
+    const auto js=static_cast<std::uint32_t>(j.size()),bs=static_cast<std::uint32_t>(b.size());
+    std::ofstream o(p,std::ios::binary);if(!o)return false;
+    u32(o,0x46546c67U);u32(o,2);u32(o,12U+8U+js+8U+bs);
+    u32(o,js);u32(o,0x4e4f534aU);o.write(j.data(),static_cast<std::streamsize>(j.size()));
+    u32(o,bs);u32(o,0x004e4942U);
+    o.write(reinterpret_cast<const char*>(b.data()),static_cast<std::streamsize>(b.size()));return !!o;
 }
 }
-int main() {
+int main(){
     const fs::path root=fs::temp_directory_path()/"kirin_model_inspector_test";
-    fs::remove_all(root); fs::create_directories(root);
-    const fs::path gltf=root/"valid.gltf"; if (!write_text(gltf,kJson)) return 1;
+    fs::remove_all(root);fs::create_directories(root);
+    const auto data=binary();
+    const std::string uri="data:application/octet-stream;base64,"+b64(data);
+    const auto gltf=root/"valid.gltf";
+    if(!text_file(gltf,json(uri,data.size())))return 1;
     const auto a=kirin::model::inspect(gltf);
-    if (!a.valid() || a.format!="gltf") return 2;
-    if (a.mesh_count!=1 || a.primitive_count!=1 || a.vertex_count!=3 || a.triangle_count!=1 ||
-        a.node_count!=2 || a.skin_count!=1 || a.joint_count!=1 || a.skinned_mesh_count!=1) return 3;
-    std::string glb_json=kJson;
-    const std::string uri=R"json("uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",)json";
-    const auto pos=glb_json.find(uri); if (pos==std::string::npos) return 4;
-    glb_json.replace(pos,uri.size(),"");
-    const fs::path glb=root/"valid.glb"; if (!write_glb(glb,glb_json)) return 5;
-    const auto b=kirin::model::inspect(glb);
-    if (!b.valid() || b.format!="glb" || b.vertex_count!=3 || b.joint_count!=1) return 6;
-    const fs::path broken=root/"broken.gltf";
-    if (!write_text(broken,R"json({"asset":{"version":"2.0"},"meshes":[)json")) return 7;
-    if (kirin::model::inspect(broken).valid()) return 8;
-    const fs::path old=root/"old.gltf";
-    if (!write_text(old,R"json({"asset":{"version":"1.0"}})json")) return 9;
-    if (kirin::model::inspect(old).valid()) return 10;
-    const fs::path obj=root/"unsupported.obj"; if (!write_text(obj,"not glTF")) return 11;
-    if (kirin::model::inspect(obj).valid()) return 12;
-    char error[256]={}; std::size_t required=0;
+    if(!a.valid()||a.format!="gltf")return 2;
+    if(a.mesh_count!=1||a.primitive_count!=1||a.vertex_count!=3||a.index_count!=3||
+       a.triangle_count!=1||a.node_count!=2||a.skin_count!=1||a.joint_count!=1||
+       a.skinned_mesh_count!=1||a.skinned_vertex_count!=3||a.normal_vertex_count!=3||
+       a.texcoord_vertex_count!=3||a.buffer_bytes!=data.size()||!a.has_bounds)return 3;
+    if(a.bounds_min[0]!=0||a.bounds_min[1]!=0||a.bounds_max[0]!=1||a.bounds_max[1]!=1)return 4;
+    const auto glb=root/"valid.glb";
+    if(!glb_file(glb,json("",data.size()),data))return 5;
+    const auto g=kirin::model::inspect(glb);
+    if(!g.valid()||g.format!="glb"||g.vertex_count!=3||g.joint_count!=1)return 6;
+    const auto external_bin=root/"mesh.bin",external_gltf=root/"external.gltf";
+    if(!bin_file(external_bin,data)||!text_file(external_gltf,json("mesh.bin",data.size())))return 7;
+    if(!kirin::model::inspect(external_gltf).valid())return 8;
+    const auto bad=binary(true),bad_file=root/"bad_index.gltf";
+    if(!text_file(bad_file,json("data:application/octet-stream;base64,"+b64(bad),bad.size())))return 9;
+    if(kirin::model::inspect(bad_file).valid())return 10;
+    const auto broken=root/"broken.gltf";if(!text_file(broken,R"json({"asset":{"version":"2.0"},"meshes":[)json"))return 11;
+    if(kirin::model::inspect(broken).valid())return 12;
+    const auto old=root/"old.gltf";if(!text_file(old,R"json({"asset":{"version":"1.0"}})json"))return 13;
+    if(kirin::model::inspect(old).valid())return 14;
+    const auto obj=root/"unsupported.obj";if(!text_file(obj,"not glTF"))return 15;
+    if(kirin::model::inspect(obj).valid())return 16;
+    const auto outside=root.parent_path()/"kirin_model_escape.bin";
+    if(!bin_file(outside,data))return 17;
+    const auto escaped=root/"escaped.gltf";
+    if(!text_file(escaped,json("../kirin_model_escape.bin",data.size())))return 18;
+    if(kirin::model::inspect(escaped).valid())return 19;
+    char error[256]={};std::size_t required=0;
     auto status=kirin_inspect_model_json(gltf.string().c_str(),nullptr,0,&required,error,sizeof(error));
-    if (status!=KIRIN_STATUS_BUFFER_TOO_SMALL || !required) return 13;
-    std::vector<char> json(required,'\0');
-    status=kirin_inspect_model_json(gltf.string().c_str(),json.data(),json.size(),&required,error,sizeof(error));
-    if (status!=KIRIN_STATUS_OK || std::string(json.data()).find("\"joint_count\":1")==std::string::npos) return 14;
-    fs::remove_all(root); return 0;
+    if(status!=KIRIN_STATUS_BUFFER_TOO_SMALL||!required)return 20;
+    std::vector<char> report(required,'\0');
+    status=kirin_inspect_model_json(gltf.string().c_str(),report.data(),report.size(),&required,error,sizeof(error));
+    if(status!=KIRIN_STATUS_OK||std::string(report.data()).find("\"skinned_vertex_count\":3")==std::string::npos||
+       std::string(report.data()).find("\"triangle_count\":1")==std::string::npos)return 21;
+    fs::remove_all(root);std::error_code ignored;fs::remove(outside,ignored);return 0;
 }

@@ -31,26 +31,44 @@ jobs:
           ./build/kirin_validate fixture
           ./build/kirin_zip fixture packaged.zip
           python3 -c "import zipfile; z=zipfile.ZipFile('packaged.zip'); assert z.testzip() is None"
-      - name: Check GLB model inspector CLI
+      - name: Check GLB payload inspector CLI
         run: |
           python3 - <<'PY'
           import json, struct
+          b = bytearray()
+          for p in ((0,0,0),(1,0,0),(0,1,0)): b.extend(struct.pack("<3f", *p))
+          for _ in range(3): b.extend(struct.pack("<3f", 0,0,1))
+          for uv in ((0,0),(1,0),(0,1)): b.extend(struct.pack("<2f", *uv))
+          b.extend(bytes(12))
+          for _ in range(3): b.extend(struct.pack("<4f", 1,0,0,0))
+          b.extend(struct.pack("<3H", 0,1,2))
           source = {
-              "asset": {"version": "2.0"}, "scene": 0,
-              "scenes": [{"nodes": [0]}],
-              "nodes": [{"mesh": 0, "skin": 0, "children": [1]}, {"name": "root_joint"}],
-              "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
-              "skins": [{"joints": [1]}], "buffers": [{"byteLength": 36}],
-              "bufferViews": [{"buffer": 0, "byteLength": 36}],
-              "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3,
-                             "type": "VEC3", "min": [0,0,0], "max": [1,1,1]}],
+              "asset":{"version":"2.0"}, "scene":0, "scenes":[{"nodes":[0]}],
+              "nodes":[{"mesh":0,"skin":0,"children":[1]},{"name":"root_joint"}],
+              "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,
+                  "TEXCOORD_0":2,"JOINTS_0":3,"WEIGHTS_0":4},"indices":5}]}],
+              "skins":[{"joints":[1]}], "buffers":[{"byteLength":len(b)}],
+              "bufferViews":[
+                  {"buffer":0,"byteOffset":0,"byteLength":36},
+                  {"buffer":0,"byteOffset":36,"byteLength":36},
+                  {"buffer":0,"byteOffset":72,"byteLength":24},
+                  {"buffer":0,"byteOffset":96,"byteLength":12},
+                  {"buffer":0,"byteOffset":108,"byteLength":48},
+                  {"buffer":0,"byteOffset":156,"byteLength":6}],
+              "accessors":[
+                  {"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+                  {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},
+                  {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"},
+                  {"bufferView":3,"componentType":5121,"count":3,"type":"VEC4"},
+                  {"bufferView":4,"componentType":5126,"count":3,"type":"VEC4"},
+                  {"bufferView":5,"componentType":5123,"count":3,"type":"SCALAR"}]
           }
-          payload = json.dumps(source, separators=(",", ":")).encode()
-          payload += b" " * ((-len(payload)) % 4)
-          binary = bytes(36)
-          glb = (struct.pack("<III", 0x46546C67, 2, 12+8+len(payload)+8+len(binary))
-                 + struct.pack("<II", len(payload), 0x4E4F534A) + payload
-                 + struct.pack("<II", len(binary), 0x004E4942) + binary)
+          j = json.dumps(source, separators=(",", ":")).encode()
+          j += b" " * ((-len(j)) % 4)
+          padded = bytes(b) + b"\0" * ((-len(b)) % 4)
+          glb = (struct.pack("<III", 0x46546C67, 2, 12+8+len(j)+8+len(padded))
+                 + struct.pack("<II", len(j), 0x4E4F534A) + j
+                 + struct.pack("<II", len(padded), 0x004E4942) + padded)
           open("fixture.glb", "wb").write(glb)
           PY
           ./build/kirin_model_inspect fixture.glb

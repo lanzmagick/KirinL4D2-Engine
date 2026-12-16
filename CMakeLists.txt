@@ -1,15 +1,14 @@
 cmake_minimum_required(VERSION 3.16)
-project(KirinL4D2Engine VERSION 0.3.0 LANGUAGES CXX)
+project(KirinL4D2Engine VERSION 0.3.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(KIRIN_ENGINE_SOURCES
     src/engine.cpp src/zip.cpp src/addon_validator.cpp
-    src/model_inspector.cpp src/c_api.cpp)
-add_library(kirin_l4d2_engine STATIC ${KIRIN_ENGINE_SOURCES})
-target_include_directories(kirin_l4d2_engine
-    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf)
+    src/model_inspector.cpp src/cgltf_impl.cpp src/c_api.cpp)
+add_library(kirin_l4d2_engine STATIC \${KIRIN_ENGINE_SOURCES})
+target_include_directories(kirin_l4d2_engine PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE \${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf)
 target_compile_features(kirin_l4d2_engine PUBLIC cxx_std_17)
 target_compile_definitions(kirin_l4d2_engine PUBLIC KIRIN_ENGINE_STATIC)
 set_target_properties(kirin_l4d2_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -17,14 +16,13 @@ option(KIRIN_BUILD_SHARED "Build the shared library used by Studio / Android" ON
 option(KIRIN_BUILD_CLI "Build ZIP, validator and model inspector tools" ON)
 option(KIRIN_BUILD_TESTS "Build unit tests" ON)
 if(KIRIN_BUILD_SHARED)
-    add_library(kirin_l4d2_engine_shared SHARED ${KIRIN_ENGINE_SOURCES})
-    target_include_directories(kirin_l4d2_engine_shared
-        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf)
+    add_library(kirin_l4d2_engine_shared SHARED \${KIRIN_ENGINE_SOURCES})
+    target_include_directories(kirin_l4d2_engine_shared PUBLIC \${CMAKE_CURRENT_SOURCE_DIR}/include
+        PRIVATE \${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf)
     target_compile_features(kirin_l4d2_engine_shared PUBLIC cxx_std_17)
     target_compile_definitions(kirin_l4d2_engine_shared PRIVATE KIRIN_ENGINE_BUILD)
-    set_target_properties(kirin_l4d2_engine_shared PROPERTIES
-        OUTPUT_NAME kirin_l4d2_engine ARCHIVE_OUTPUT_NAME kirin_l4d2_engine_shared)
+    set_target_properties(kirin_l4d2_engine_shared PROPERTIES OUTPUT_NAME kirin_l4d2_engine
+        ARCHIVE_OUTPUT_NAME kirin_l4d2_engine_shared)
 endif()
 if(KIRIN_BUILD_CLI)
     add_executable(kirin_zip tools/kirin_zip.cpp)

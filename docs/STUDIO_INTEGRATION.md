@@ -1,25 +1,24 @@
 # Studio / Android integration contract
 
-KirinL4D2-Engine is the native backend for KirinL4D2-Studio. Studio should call the
+KirinL4D2-Engine is the native backend for KirinL4D2-Studio. Studio calls the
 Engine through the versioned C ABI in include/kirin/c_api.h.
 
 ## Current native API
 
 - kirin_api_version() returns the C ABI version.
 - kirin_engine_version() returns the Engine release version.
-- kirin_inspect_model_json() parses glTF 2.0 / GLB 2.0 metadata and returns counts
-  for meshes, primitives, vertices, triangles, nodes, scenes, skins, joints,
-  materials and animations.
+- kirin_inspect_model_json() loads and validates glTF 2.0 / GLB 2.0 local buffers,
+  geometry attributes, indices, skinning references and bounds.
 - kirin_validate_addon_json() returns the addon validation JSON.
-- kirin_build_addon_zip() validates the addon and packages it as ZIP.
+- kirin_build_addon_zip() validates an addon and packages it as ZIP.
 
 For JSON report functions, call once with output=NULL and output_capacity=0.
 required_capacity includes the trailing NUL byte. Allocate that size and call
 again. KIRIN_STATUS_VALIDATION_FAILED means a complete report was returned but
 the input did not pass validation.
 
-All exported functions use C-compatible types and C++ exceptions do not cross
-the C ABI boundary.
+All exported functions use C-compatible types; C++ exceptions do not cross the
+C ABI boundary.
 
 ## Android ARM64 shared library
 
@@ -44,7 +43,6 @@ Keep this adapter in the Studio repository.
 
 ## Current limitations
 
-Model inspection is metadata-only: external/data buffers are not loaded, vertex
-payloads are not decoded, and GLB/glTF is not converted into Source models.
-Model import, retargeting, material conversion and MDL/VVD/VTX compilation
-remain roadmap work.
+Engine now validates local model payloads and reports geometry/skinning data.
+It does not yet export SMD/QC or compile Source MDL/VVD/VTX. Retargeting, material
+conversion and playable validation remain Engine roadmap work before Studio.
