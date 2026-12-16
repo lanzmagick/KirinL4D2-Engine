@@ -24,7 +24,7 @@ the C ABI boundary.
 ## Android ARM64 shared library
 
     cmake -S . -B build-android-arm64 \
-      -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.build" \
+      -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
       -DANDROID_ABI=arm64-v8a \
       -DANDROID_PLATFORM=android-24 \
       -DKIRIN_BUILD_SHARED=ON \
