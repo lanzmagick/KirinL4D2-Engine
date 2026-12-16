@@ -162,13 +162,13 @@ bool finite_values(const std::vector<float>& v) {
 }
 bool valid_normal(const cgltf_accessor& a) {
     return a.type==cgltf_type_vec3&&
-      (a.component_type==cgltf_component_type_r_32f||
+      ((a.component_type==cgltf_component_type_r_32f&&!a.normalized)||
        (a.normalized&&(a.component_type==cgltf_component_type_r_8||
                        a.component_type==cgltf_component_type_r_16)));
 }
 bool valid_uv(const cgltf_accessor& a) {
     return a.type==cgltf_type_vec2&&
-      (a.component_type==cgltf_component_type_r_32f||
+      ((a.component_type==cgltf_component_type_r_32f&&!a.normalized)||
        (a.normalized&&(a.component_type==cgltf_component_type_r_8u||
                        a.component_type==cgltf_component_type_r_16u)));
 }
@@ -179,7 +179,7 @@ bool valid_joints(const cgltf_accessor& a) {
 }
 bool valid_weights(const cgltf_accessor& a) {
     return a.type==cgltf_type_vec4&&
-      (a.component_type==cgltf_component_type_r_32f||
+      ((a.component_type==cgltf_component_type_r_32f&&!a.normalized)||
        (a.normalized&&(a.component_type==cgltf_component_type_r_8u||
                        a.component_type==cgltf_component_type_r_16u)));
 }
@@ -187,7 +187,7 @@ bool valid_alignment(const cgltf_data& data,std::string& error) {
     for(cgltf_size i=0;i<data.accessors_count;++i) {
         const auto& a=data.accessors[i];
         const cgltf_size component=cgltf_component_size(a.component_type);
-        if(!component){error="Accessor has invalid component type";return false;}
+        if(!a.count||!component){error="Accessor has zero count or invalid component type";return false;}
         if(a.buffer_view) {
             cgltf_size offset=0;
             if(!add_checked(a.buffer_view->offset,a.offset,offset)||offset%component) {
@@ -198,7 +198,7 @@ bool valid_alignment(const cgltf_data& data,std::string& error) {
             const auto& sp=a.sparse;
             const cgltf_size index_size=cgltf_component_size(sp.indices_component_type);
             cgltf_size index_offset=0;
-            if(!index_size||!sp.indices_buffer_view||
+            if(!index_size||!sp.indices_buffer_view||!sp.values_buffer_view||
                !add_checked(sp.indices_buffer_view->offset,sp.indices_byte_offset,index_offset)||
                index_offset%index_size) {
                 error="Sparse accessor indices are missing or misaligned";return false;
@@ -432,13 +432,13 @@ Report inspect(const fs::path& input) {
             issue(report,Severity::Error,"GLTF_VERSION_UNSUPPORTED","Model must declare glTF asset version 2.0");return report;
         }
         if(!validate_uris(*data,report))return report;
-        auto valid=cgltf_validate(data.get());
-        if(valid!=cgltf_result_success) {
-            issue(report,Severity::Error,"GLTF_STRUCTURE_INVALID",result_text(valid));return report;
-        }
         std::string align_error;
         if(!valid_alignment(*data,align_error)) {
             issue(report,Severity::Error,"ACCESSOR_ALIGNMENT_INVALID",align_error);return report;
+        }
+        auto valid=cgltf_validate(data.get());
+        if(valid!=cgltf_result_success) {
+            issue(report,Severity::Error,"GLTF_STRUCTURE_INVALID",result_text(valid));return report;
         }
         const auto loaded=cgltf_load_buffers(&options,data.get(),context.source.string().c_str());
         if(loaded!=cgltf_result_success) {
