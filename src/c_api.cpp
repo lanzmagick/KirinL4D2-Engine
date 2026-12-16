@@ -135,4 +135,31 @@ kirin_status kirin_build_addon_zip(const char* dir,const char* zip,char* err,siz
       catch(const std::exception& e) {return package_error(KIRIN_STATUS_INTERNAL_ERROR,err,errcap,e.what());}
       catch(...) {return package_error(KIRIN_STATUS_INTERNAL_ERROR,err,errcap,"Unknown native engine error");}
 }
+
+kirin_status kirin_export_model_source(
+    const char* model_file,const char* output_directory,const char* model_name,
+    char* error,size_t error_capacity) {
+    if(error&&error_capacity)error[0]='\0';
+    if(!model_file||!model_file[0]||!output_directory||!output_directory[0]||
+       !model_name||!model_name[0]) {
+        write_message(error,error_capacity,"Model file, output directory and model name are required");
+        return KIRIN_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        std::string message;
+        const auto status=kirin::model::export_source_files(
+            fs::path(model_file),fs::path(output_directory),model_name,message);
+        if(status==kirin::model::ExportStatus::Success)return KIRIN_STATUS_OK;
+        write_message(error,error_capacity,message);
+        return status==kirin::model::ExportStatus::IoError
+            ? KIRIN_STATUS_IO_ERROR : KIRIN_STATUS_VALIDATION_FAILED;
+    } catch(const std::exception& exception) {
+        write_message(error,error_capacity,exception.what());
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    } catch(...) {
+        write_message(error,error_capacity,"Unknown SMD/QC export error");
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    }
+}
+
 }

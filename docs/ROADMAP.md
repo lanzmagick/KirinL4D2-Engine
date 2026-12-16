@@ -2,9 +2,9 @@
 
 1. v0.1 - asas engine: C++17, CMake, ZIP archive, tests dan profil survivor.
 2. v0.2 - pemeriksaan addon: addoninfo, asset path, material references dan validation.
-3. v0.3 - import asas model: parser glTF/GLB, muatan binari, mesh, skin dan accessor checks.
+3. v0.3 - model import: glTF/GLB, muatan binari, mesh, skin dan accessor checks.
 4. v0.4 - rig matching: retarget skeleton dengan template survivor dan test pose.
-5. v0.5 - pipeline Source model: SMD/QC export, material prep dan integrasi studiomdl.
+5. v0.5 - Source pipeline: SMD/QC export, material prep dan integrasi studiomdl.
 6. v0.6 - Studio integration: GDExtension / Android bridge, progress, errors dan output ZIP.
 7. v1.0 - playable validation: uji arms, material, animasi dan load sebenar dalam L4D2.
 
@@ -25,19 +25,30 @@ mempunyai alat ZIP→VPK sendiri.
 - [x] Semak finite values, vertex/index bounds, skin joint references dan weights.
 - [x] Kira bounds geometri, vertex, index, triangle dan jumlah buffer.
 - [x] C API JSON, CLI dan fixture GLTF/GLB/external buffer/index/path traversal.
-- [ ] Uji sampel model sebenar daripada workflow Studio.
-- [ ] Tambah ujian sparse accessor dan normalized integer formats.
-- [ ] Eksport mesh/skeleton kepada SMD dan penjanaan QC.
-- [ ] Bina template rig survivor dan proses retarget dengan test pose.
+
+## Status v0.3.2 - Source reference export
+- [x] Export reference SMD untuk triangle list, strip dan fan.
+- [x] Export node/skeleton pada reference pose time 0 dan parent hierarchy.
+- [x] Penukaran paksi Y-up glTF ke Z-up SMD.
+- [x] Transform mesh skinned menggunakan joint world matrix dan inverse bind.
+- [x] Export normals, UV0, material name dan weight links.
+- [x] Starter QC dengan modelname, body, surfaceprop, cdmaterials dan idle sequence.
+- [x] C API, CLI dan ujian output SMD/QC.
+- [ ] Uji SMD menggunakan Source studiomdl sebenar.
+- [ ] Uji model sebenar daripada workflow Studio.
+- [ ] Tambah morph target/VTA, animasi dan multi-skin support.
 
 ## Fasa seterusnya - masih dalam Engine
-1. Tambah eksport SMD/QC untuk geometry dan skeleton yang telah disahkan.
-2. Tambah mapping skeleton survivor berasaskan template dan ujian pose.
-3. Tambah material manifest dan laluan VTF/VMT tanpa aset Valve.
-4. Sediakan integrasi compiler Source menggunakan toolchain luaran yang sah.
-5. Hanya selepas pipeline Engine lengkap dan diuji, mula adapter Studio.
+1. Tambah parser/validator SMD untuk round-trip regression checks.
+2. Bina template rig survivor yang dibekalkan secara sah dan mapping bone.
+3. Retarget mesh dan weights kepada skeleton target serta tambah test pose.
+4. Tambah material manifest dan laluan VTF/VMT.
+5. Integrasikan compiler Source melalui toolchain luaran yang sah.
+6. Hanya selepas semua pipeline Engine diuji, mula adapter Studio.
 
 ## Keselamatan dan had
 External buffer hanya dibaca dari folder model; tiada URL/network request.
-Saiz sumber/payload dan jumlah float decode dihadkan. Symlink dan laluan keluar
-folder ditolak. Importer masih perlu diuji dengan model sebenar dan fuzzing.
+Saiz payload dan output dihadkan. Symlink dan laluan keluar folder ditolak.
+Eksport menolak multi-skin, morph targets dan bone scale/shear supaya transform
+tidak hilang secara senyap. Round-trip dan studiomdl masih diperlukan sebelum
+hasil dianggap playable.

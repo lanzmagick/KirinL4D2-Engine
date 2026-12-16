@@ -16,8 +16,8 @@ extern "C" {
 #endif
 #define KIRIN_ENGINE_API_VERSION 1
 typedef enum kirin_status {
-    KIRIN_STATUS_OK=0, KIRIN_STATUS_INVALID_ARGUMENT=1, KIRIN_STATUS_BUFFER_TOO_SMALL=2,
-    KIRIN_STATUS_VALIDATION_FAILED=3, KIRIN_STATUS_IO_ERROR=4, KIRIN_STATUS_INTERNAL_ERROR=5
+    KIRIN_STATUS_OK=0,KIRIN_STATUS_INVALID_ARGUMENT=1,KIRIN_STATUS_BUFFER_TOO_SMALL=2,
+    KIRIN_STATUS_VALIDATION_FAILED=3,KIRIN_STATUS_IO_ERROR=4,KIRIN_STATUS_INTERNAL_ERROR=5
 } kirin_status;
 KIRIN_API int kirin_api_version(void);
 KIRIN_API const char* kirin_engine_version(void);
@@ -25,6 +25,8 @@ KIRIN_API const char* kirin_engine_version(void);
 KIRIN_API kirin_status kirin_validate_addon_json(const char*,char*,size_t,size_t*,char*,size_t);
 /* Loads glTF/GLB local buffers and validates geometry, indices, skinning and bounds. */
 KIRIN_API kirin_status kirin_inspect_model_json(const char*,char*,size_t,size_t*,char*,size_t);
+/* Exports reference SMD and starter QC; does not compile MDL/VVD/VTX. */
+KIRIN_API kirin_status kirin_export_model_source(const char*,const char*,const char*,char*,size_t);
 KIRIN_API kirin_status kirin_build_addon_zip(const char*,const char*,char*,size_t);
 #ifdef __cplusplus
 }

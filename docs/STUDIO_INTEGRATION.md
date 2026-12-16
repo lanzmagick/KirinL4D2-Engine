@@ -7,18 +7,22 @@ Engine through the versioned C ABI in include/kirin/c_api.h.
 
 - kirin_api_version() returns the C ABI version.
 - kirin_engine_version() returns the Engine release version.
-- kirin_inspect_model_json() loads and validates glTF 2.0 / GLB 2.0 local buffers,
-  geometry attributes, indices, skinning references and bounds.
+- kirin_inspect_model_json() validates glTF/GLB local buffers, geometry, indices,
+  skinning references and bounds.
+- kirin_export_model_source() writes reference SMD and a starter QC.
 - kirin_validate_addon_json() returns the addon validation JSON.
 - kirin_build_addon_zip() validates an addon and packages it as ZIP.
 
-For JSON report functions, call once with output=NULL and output_capacity=0.
-required_capacity includes the trailing NUL byte. Allocate that size and call
-again. KIRIN_STATUS_VALIDATION_FAILED means a complete report was returned but
-the input did not pass validation.
+The model exporter receives the glTF/GLB path, output directory and lowercase
+model stem. It creates a matching SMD and QC. It does not compile MDL/VVD/VTX
+or generate VTF/VMT. The SMD/QC still require studiomdl and in-game validation.
 
-All exported functions use C-compatible types; C++ exceptions do not cross the
-C ABI boundary.
+For JSON report functions, call with output=NULL and capacity=0 first.
+required_capacity includes the trailing NUL byte. Allocate that size and call
+again. KIRIN_STATUS_VALIDATION_FAILED means a full report was returned but the
+input did not pass validation.
+
+C++ exceptions never cross the C ABI boundary.
 
 ## Android ARM64 shared library
 
@@ -43,6 +47,7 @@ Keep this adapter in the Studio repository.
 
 ## Current limitations
 
-Engine now validates local model payloads and reports geometry/skinning data.
-It does not yet export SMD/QC or compile Source MDL/VVD/VTX. Retargeting, material
-conversion and playable validation remain Engine roadmap work before Studio.
+Engine can inspect geometry and export one-skin reference SMD/QC. It has not yet
+retargeted to survivor templates, generated VTF/VMT, invoked studiomdl or
+validated playability. Studio integration remains on hold until those Engine
+steps are completed.

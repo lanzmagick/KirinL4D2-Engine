@@ -72,3 +72,15 @@ jobs:
           open("fixture.glb", "wb").write(glb)
           PY
           ./build/kirin_model_inspect fixture.glb
+
+      - name: Check SMD and QC export
+        run: |
+          ./build/kirin_model_export fixture.glb export ci_fixture
+          test -s export/ci_fixture.smd
+          test -s export/ci_fixture.qc
+          grep -q '^version 1$' export/ci_fixture.smd
+          grep -q '^nodes$' export/ci_fixture.smd
+          grep -q '^skeleton$' export/ci_fixture.smd
+          grep -q '^triangles$' export/ci_fixture.smd
+          grep -q '^\$modelname "models/kirin/ci_fixture.mdl"$' export/ci_fixture.qc
+          grep -q '^\$body "body" "ci_fixture.smd"$' export/ci_fixture.qc

@@ -4,24 +4,23 @@ Enjin native C++ untuk KirinL4D2-Studio (Android). Matlamatnya ialah menyediakan
 pipeline model karakter Left 4 Dead 2 secara offline dan menghasilkan ZIP untuk
 alat ZIP→VPK milik pengguna.
 
-## Status v0.3.1 - glTF/GLB payload validation
+## Status v0.3.2 - Source reference export
 
 Sudah tersedia:
 - C++17 / CMake static library dan shared library libkirin_l4d2_engine.so.
-- C ABI versi 1 untuk GDExtension atau Android JNI adapter.
-- Validator struktur addon dan ZIP32 builder.
-- Parser glTF 2.0 dan GLB 2.0 serta pemeriksaan buffer BIN, data URI base64 dan
-  external buffer lokal dalam folder model.
-- Validasi POSITION, NORMAL, TEXCOORD_0, JOINTS_0/1, WEIGHTS_0/1 dan indices.
-- Pemeriksaan index range, vertex weights, finite float, bounds geometri dan
-  statistik mesh/skeleton.
-- Had fail/payload 256 MiB, had JSON token dan 8 juta vertex.
-- CLI kirin_model_inspect dan JSON report untuk Studio.
-- Ujian payload GLTF/GLB, external buffer, index rosak dan path traversal.
+- C ABI versi 1, validator addon dan ZIP32 builder.
+- Parser glTF 2.0 / GLB 2.0 dengan buffer BIN, data URI base64 dan external buffer
+  lokal dalam folder model.
+- Semakan POSITION, NORMAL, TEXCOORD_0, JOINTS/WEIGHTS, index dan bounds.
+- Eksport reference SMD serta starter QC melalui C API dan CLI.
+- Penukaran paksi glTF Y-up ke SMD Z-up, hierarchy bone, inverse-bind skinning,
+  normals, UV0, material labels dan vertex influence weights.
+- Had 128 joints, 8 influence per vertex dan satu juta triangle untuk eksport.
 
-Belum dilaksanakan: eksport SMD/QC, rig matching skeleton survivor, penukaran
-material VTF/VMT, compiler Source MDL/VVD/VTX dan adapter Studio. Engine belum
-mendakwa model mentah boleh terus dimainkan dalam L4D2.
+Had eksport: satu skin, tiada morph target, animasi, retarget skeleton survivor
+atau VTF/VMT. Bone dengan scale/shear tidak disokong kerana SMD skeleton record
+tidak menyimpan scale. QC ialah starter file sahaja; model masih perlu diperiksa
+dan dikompilasi dengan studiomdl. Fail SMD/QC tidak bermaksud model playable.
 
 ## Build dan test desktop
 
@@ -34,14 +33,16 @@ mendakwa model mentah boleh terus dimainkan dalam L4D2.
     ./build/kirin_validate /path/to/prepared-addon
     ./build/kirin_zip /path/to/prepared-addon /path/to/addon.zip
     ./build/kirin_model_inspect /path/to/model.glb
+    ./build/kirin_model_export /path/to/model.glb ./export my_character
 
-kirin_inspect_model_json() memberikan laporan geometri/skin. API addon dan ZIP
-sedia ada kekal serasi melalui C ABI versi 1.
+Eksport menghasilkan my_character.smd dan my_character.qc. QC menunjuk kepada
+models/kirin/my_character.mdl serta models/kirin untuk material. Letakkan VMT
+dan VTF yang sah di laluan material tersebut sebelum compile.
 
 ## Pembahagian repo
 
-Engine: parser, pemeriksaan geometri, rigging/conversion dan pipeline Source.
+Engine: parser, pemeriksaan geometri, SMD/QC export, rig matching dan pipeline Source.
 Studio: UI Godot, file picker, import/preview 3D dan adapter GDExtension/JNI.
 
-VPK kekal di luar skop. Kod/data proprietari Valve tidak perlu dimasukkan ke repo.
-Lihat docs/ROADMAP.md dan docs/STUDIO_INTEGRATION.md.
+Studio belum disentuh. VPK kekal di luar skop. Kod/data proprietari Valve tidak
+perlu dimasukkan ke repo. Lihat docs/ROADMAP.md dan docs/STUDIO_INTEGRATION.md.

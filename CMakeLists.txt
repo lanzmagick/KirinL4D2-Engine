@@ -1,12 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
-project(KirinL4D2Engine VERSION 0.3.1 LANGUAGES CXX)
-
+project(KirinL4D2Engine VERSION 0.3.2 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
 option(KIRIN_BUILD_SHARED "Build the shared library used by Studio / Android" ON)
-option(KIRIN_BUILD_CLI "Build ZIP, validator and model inspector command line tools" ON)
+option(KIRIN_BUILD_CLI "Build ZIP, validator, inspector and exporter tools" ON)
 option(KIRIN_BUILD_TESTS "Build unit tests" ON)
 
 add_library(kirin_l4d2_engine STATIC
@@ -14,64 +12,48 @@ add_library(kirin_l4d2_engine STATIC
     src/zip.cpp
     src/addon_validator.cpp
     src/model_inspector.cpp
+    src/model_exporter.cpp
     src/cgltf_impl.cpp
     src/c_api.cpp
 )
-target_include_directories(kirin_l4d2_engine
-    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf
-)
+target_include_directories(kirin_l4d2_engine PUBLIC include PRIVATE third_party/cgltf)
 target_compile_features(kirin_l4d2_engine PUBLIC cxx_std_17)
 target_compile_definitions(kirin_l4d2_engine PUBLIC KIRIN_ENGINE_STATIC)
 set_target_properties(kirin_l4d2_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(KIRIN_BUILD_SHARED)
     add_library(kirin_l4d2_engine_shared SHARED
-        src/engine.cpp
-        src/zip.cpp
-        src/addon_validator.cpp
-        src/model_inspector.cpp
-        src/cgltf_impl.cpp
-        src/c_api.cpp
-    )
-    target_include_directories(kirin_l4d2_engine_shared
-        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
-        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/cgltf
-    )
+        src/engine.cpp src/zip.cpp src/addon_validator.cpp
+        src/model_inspector.cpp src/model_exporter.cpp src/cgltf_impl.cpp src/c_api.cpp)
+    target_include_directories(kirin_l4d2_engine_shared PUBLIC include PRIVATE third_party/cgltf)
     target_compile_features(kirin_l4d2_engine_shared PUBLIC cxx_std_17)
     target_compile_definitions(kirin_l4d2_engine_shared PRIVATE KIRIN_ENGINE_BUILD)
     set_target_properties(kirin_l4d2_engine_shared PROPERTIES
-        OUTPUT_NAME kirin_l4d2_engine
-        ARCHIVE_OUTPUT_NAME kirin_l4d2_engine_shared
-    )
+        OUTPUT_NAME kirin_l4d2_engine ARCHIVE_OUTPUT_NAME kirin_l4d2_engine_shared)
 endif()
 
 if(KIRIN_BUILD_CLI)
     add_executable(kirin_zip tools/kirin_zip.cpp)
     target_link_libraries(kirin_zip PRIVATE kirin_l4d2_engine)
-
     add_executable(kirin_validate tools/kirin_validate.cpp)
     target_link_libraries(kirin_validate PRIVATE kirin_l4d2_engine)
-
     add_executable(kirin_model_inspect tools/kirin_model_inspect.cpp)
     target_link_libraries(kirin_model_inspect PRIVATE kirin_l4d2_engine)
+    add_executable(kirin_model_export tools/kirin_model_export.cpp)
+    target_link_libraries(kirin_model_export PRIVATE kirin_l4d2_engine)
 endif()
 
 if(KIRIN_BUILD_TESTS)
     enable_testing()
-
     add_executable(test_zip tests/test_zip.cpp)
     target_link_libraries(test_zip PRIVATE kirin_l4d2_engine)
     add_test(NAME zip_core COMMAND test_zip)
-
     add_executable(test_validator tests/test_validator.cpp)
     target_link_libraries(test_validator PRIVATE kirin_l4d2_engine)
     add_test(NAME addon_validator COMMAND test_validator)
-
     add_executable(test_model_inspector tests/test_model_inspector.cpp)
     target_link_libraries(test_model_inspector PRIVATE kirin_l4d2_engine)
     add_test(NAME model_inspector COMMAND test_model_inspector)
-
     if(KIRIN_BUILD_SHARED)
         add_executable(test_c_api tests/test_c_api.cpp)
         target_link_libraries(test_c_api PRIVATE kirin_l4d2_engine_shared)

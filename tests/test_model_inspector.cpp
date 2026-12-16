@@ -4,6 +4,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 namespace fs=std::filesystem;
@@ -119,5 +120,26 @@ int main(){
     status=kirin_inspect_model_json(gltf.string().c_str(),report.data(),report.size(),&required,error,sizeof(error));
     if(status!=KIRIN_STATUS_OK||std::string(report.data()).find("\"skinned_vertex_count\":3")==std::string::npos||
        std::string(report.data()).find("\"triangle_count\":1")==std::string::npos)return 21;
+    const fs::path exported=root/"source_export";
+    std::string export_error;
+    const auto export_status=kirin::model::export_source_files(gltf,exported,"test_model",export_error);
+    if(export_status!=kirin::model::ExportStatus::Success)return 22;
+    std::ifstream smd_input(exported/"test_model.smd",std::ios::binary);
+    std::ifstream qc_input(exported/"test_model.qc",std::ios::binary);
+    const std::string smd((std::istreambuf_iterator<char>(smd_input)),std::istreambuf_iterator<char>());
+    const std::string qc((std::istreambuf_iterator<char>(qc_input)),std::istreambuf_iterator<char>());
+    if(smd.find("version 1\nnodes\n0 \"root_joint\" -1\nend\nskeleton\ntime 0\n")==std::string::npos)return 22;
+    if(smd.find("triangles\n")==std::string::npos||smd.find(" 1 0 1.000000")==std::string::npos)return 23;
+    if(qc.find("$modelname \"models/kirin/test_model.mdl\"")==std::string::npos||
+       qc.find("$body \"body\" \"test_model.smd\"")==std::string::npos||
+       qc.find("$sequence \"idle\" \"test_model.smd\" fps 30")==std::string::npos)return 24;
+    if(kirin::model::export_source_files(gltf,exported,"../escape",export_error)!=
+       kirin::model::ExportStatus::UnsupportedModel)return 25;
+    const fs::path api_export=root/"api_export";
+    char api_error[256]={};
+    const auto api_status=kirin_export_model_source(
+        gltf.string().c_str(),api_export.string().c_str(),"api_model",api_error,sizeof(api_error));
+    if(api_status!=KIRIN_STATUS_OK||!fs::exists(api_export/"api_model.smd")||
+       !fs::exists(api_export/"api_model.qc"))return 26;
     fs::remove_all(root);std::error_code ignored;fs::remove(outside,ignored);return 0;
 }
