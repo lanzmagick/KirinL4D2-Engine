@@ -97,7 +97,8 @@ int main(){
     const auto external_bin=root/"mesh.bin",external_gltf=root/"external.gltf";
     if(!bin_file(external_bin,data)||!text_file(external_gltf,json("mesh.bin",data.size())))return 7;
     if(!kirin::model::inspect(external_gltf).valid())return 8;
-    const auto bad=binary(true),bad_file=root/"bad_index.gltf";
+    const auto bad=binary(true);
+    const auto bad_file=root/"bad_index.gltf";
     if(!text_file(bad_file,json("data:application/octet-stream;base64,"+b64(bad),bad.size())))return 9;
     if(kirin::model::inspect(bad_file).valid())return 10;
     const auto broken=root/"broken.gltf";if(!text_file(broken,R"json({"asset":{"version":"2.0"},"meshes":[)json"))return 11;
