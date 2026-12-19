@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -957,7 +958,7 @@ bool write_material_manifest(const fs::path& model_file,const fs::path& output_f
             output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
         }
         output<<",\n      \"double_sided\":"<<(material.double_sided?"true":"false")
-              <<",\n      \"unlit\":"<<(material.unlit?"true":"false")
+              <<",\n      \"unlit\":"<<(material.unlit?"true":"false");
 
         const bool base_available=material.has_pbr_metallic_roughness&&
             has_usable_texture(pbr.base_color_texture,context.root);
@@ -972,7 +973,7 @@ bool write_material_manifest(const fs::path& model_file,const fs::path& output_f
         if(!write_vmt_template(vmt_directory,material_name,material,context.root,error)) {
             output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
         }
-              <<",\n      \"textures\":{\n";
+        output<<",\n      \"textures\":{\n";
 
         bool ok=true;
         if(material.has_pbr_metallic_roughness) {
