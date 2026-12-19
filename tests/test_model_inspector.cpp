@@ -11,6 +11,10 @@
 #include <vector>
 namespace fs=std::filesystem;
 namespace {
+int fail_test(int code) {
+    std::cerr << "model_inspector regression failed at assertion " << code << '\\n';
+    return code;
+}
 void u16(std::vector<unsigned char>& out,std::uint16_t v){out.push_back(v&255U);out.push_back((v>>8U)&255U);}
 void f32(std::vector<unsigned char>& out,float v){
     std::uint32_t bits=0;std::memcpy(&bits,&v,sizeof(bits));
@@ -87,62 +91,62 @@ int main(){
     const auto data=binary();
     const fs::path texture_dir=root/"textures";
     fs::create_directories(texture_dir);
-    if(!text_file(texture_dir/"body.png","local texture fixture"))return 38;
+    if(!text_file(texture_dir/"body.png","local texture fixture"))return fail_test(38);
 
     const std::string uri="data:application/octet-stream;base64,"+b64(data);
     const auto gltf=root/"valid.gltf";
-    if(!text_file(gltf,json(uri,data.size())))return 1;
+    if(!text_file(gltf,json(uri,data.size())))return fail_test(1);
     const auto a=kirin::model::inspect(gltf);
-    if(!a.valid()||a.format!="gltf")return 2;
+    if(!a.valid()||a.format!="gltf")return fail_test(2);
     if(a.mesh_count!=1||a.primitive_count!=1||a.vertex_count!=3||a.index_count!=3||
        a.triangle_count!=1||a.node_count!=2||a.skin_count!=1||a.joint_count!=1||
        a.skinned_mesh_count!=1||a.skinned_vertex_count!=3||a.normal_vertex_count!=3||
-       a.texcoord_vertex_count!=3||a.buffer_bytes!=data.size()||!a.has_bounds)return 3;
-    if(a.bounds_min[0]!=0||a.bounds_min[1]!=0||a.bounds_max[0]!=1||a.bounds_max[1]!=1)return 4;
+       a.texcoord_vertex_count!=3||a.buffer_bytes!=data.size()||!a.has_bounds)return fail_test(3);
+    if(a.bounds_min[0]!=0||a.bounds_min[1]!=0||a.bounds_max[0]!=1||a.bounds_max[1]!=1)return fail_test(4);
     const auto glb=root/"valid.glb";
-    if(!glb_file(glb,json("",data.size()),data))return 5;
+    if(!glb_file(glb,json("",data.size()),data))return fail_test(5);
     const auto g=kirin::model::inspect(glb);
-    if(!g.valid()||g.format!="glb"||g.vertex_count!=3||g.joint_count!=1)return 6;
+    if(!g.valid()||g.format!="glb"||g.vertex_count!=3||g.joint_count!=1)return fail_test(6);
     const auto external_bin=root/"mesh.bin",external_gltf=root/"external.gltf";
-    if(!bin_file(external_bin,data)||!text_file(external_gltf,json("mesh.bin",data.size())))return 7;
-    if(!kirin::model::inspect(external_gltf).valid())return 8;
+    if(!bin_file(external_bin,data)||!text_file(external_gltf,json("mesh.bin",data.size())))return fail_test(7);
+    if(!kirin::model::inspect(external_gltf).valid())return fail_test(8);
     const auto bad=binary(true);
     const auto bad_file=root/"bad_index.gltf";
-    if(!text_file(bad_file,json("data:application/octet-stream;base64,"+b64(bad),bad.size())))return 9;
-    if(kirin::model::inspect(bad_file).valid())return 10;
-    const auto broken=root/"broken.gltf";if(!text_file(broken,R"json({"asset":{"version":"2.0"},"meshes":[)json"))return 11;
-    if(kirin::model::inspect(broken).valid())return 12;
-    const auto old=root/"old.gltf";if(!text_file(old,R"json({"asset":{"version":"1.0"}})json"))return 13;
-    if(kirin::model::inspect(old).valid())return 14;
-    const auto obj=root/"unsupported.obj";if(!text_file(obj,"not glTF"))return 15;
-    if(kirin::model::inspect(obj).valid())return 16;
+    if(!text_file(bad_file,json("data:application/octet-stream;base64,"+b64(bad),bad.size())))return fail_test(9);
+    if(kirin::model::inspect(bad_file).valid())return fail_test(10);
+    const auto broken=root/"broken.gltf";if(!text_file(broken,R"json({"asset":{"version":"2.0"},"meshes":[)json"))return fail_test(11);
+    if(kirin::model::inspect(broken).valid())return fail_test(12);
+    const auto old=root/"old.gltf";if(!text_file(old,R"json({"asset":{"version":"1.0"}})json"))return fail_test(13);
+    if(kirin::model::inspect(old).valid())return fail_test(14);
+    const auto obj=root/"unsupported.obj";if(!text_file(obj,"not glTF"))return fail_test(15);
+    if(kirin::model::inspect(obj).valid())return fail_test(16);
     const auto outside=root.parent_path()/"kirin_model_escape.bin";
-    if(!bin_file(outside,data))return 17;
+    if(!bin_file(outside,data))return fail_test(17);
     const auto escaped=root/"escaped.gltf";
-    if(!text_file(escaped,json("../kirin_model_escape.bin",data.size())))return 18;
-    if(kirin::model::inspect(escaped).valid())return 19;
+    if(!text_file(escaped,json("../kirin_model_escape.bin",data.size())))return fail_test(18);
+    if(kirin::model::inspect(escaped).valid())return fail_test(19);
     char error[256]={};std::size_t required=0;
     auto status=kirin_inspect_model_json(gltf.string().c_str(),nullptr,0,&required,error,sizeof(error));
-    if(status!=KIRIN_STATUS_BUFFER_TOO_SMALL||!required)return 20;
+    if(status!=KIRIN_STATUS_BUFFER_TOO_SMALL||!required)return fail_test(20);
     std::vector<char> report(required,'\0');
     status=kirin_inspect_model_json(gltf.string().c_str(),report.data(),report.size(),&required,error,sizeof(error));
     if(status!=KIRIN_STATUS_OK||std::string(report.data()).find("\"skinned_vertex_count\":3")==std::string::npos||
-       std::string(report.data()).find("\"triangle_count\":1")==std::string::npos)return 21;
+       std::string(report.data()).find("\"triangle_count\":1")==std::string::npos)return fail_test(21);
     const fs::path exported=root/"source_export";
     std::string export_error;
     const auto export_status=kirin::model::export_source_files(gltf,exported,"test_model",export_error);
-    if(export_status!=kirin::model::ExportStatus::Success)return 22;
+    if(export_status!=kirin::model::ExportStatus::Success)return fail_test(22);
     std::ifstream smd_input(exported/"test_model.smd",std::ios::binary);
     std::ifstream qc_input(exported/"test_model.qc",std::ios::binary);
     const std::string smd((std::istreambuf_iterator<char>(smd_input)),std::istreambuf_iterator<char>());
     const std::string qc((std::istreambuf_iterator<char>(qc_input)),std::istreambuf_iterator<char>());
     smd_input.close();
     qc_input.close();
-    if(smd.find("version 1\nnodes\n0 \"root_joint\" -1\nend\nskeleton\ntime 0\n")==std::string::npos)return 22;
-    if(smd.find("triangles\n")==std::string::npos||smd.find(" 1 0 1.000000")==std::string::npos)return 23;
+    if(smd.find("version 1\nnodes\n0 \"root_joint\" -1\nend\nskeleton\ntime 0\n")==std::string::npos)return fail_test(22);
+    if(smd.find("triangles\n")==std::string::npos||smd.find(" 1 0 1.000000")==std::string::npos)return fail_test(23);
     if(qc.find("$modelname \"models/kirin/test_model.mdl\"")==std::string::npos||
        qc.find("$body \"body\" \"test_model.smd\"")==std::string::npos||
-       qc.find("$sequence \"idle\" \"test_model.smd\" fps 30")==std::string::npos)return 24;
+       qc.find("$sequence \"idle\" \"test_model.smd\" fps 30")==std::string::npos)return fail_test(24);
     std::ifstream manifest_file(exported/"materials.json",std::ios::binary);
     const std::string manifest((std::istreambuf_iterator<char>(manifest_file)),
                                std::istreambuf_iterator<char>());
@@ -156,26 +160,26 @@ int main(){
        manifest.find("\"source\":\"rejected_path\",\"uri\":null")!=std::string::npos;
     if(!manifest_checks){
         std::cerr<<"Material manifest assertion failed:\n"<<manifest<<'\n';
-        return 39;
+        return fail_test(39);
     }
 
     if(kirin::model::export_source_files(gltf,exported,"../escape",export_error)!=
-       kirin::model::ExportStatus::UnsupportedModel)return 25;
+       kirin::model::ExportStatus::UnsupportedModel)return fail_test(25);
     const fs::path api_export=root/"api_export";
     char api_error[256]={};
     const auto api_status=kirin_export_model_source(
         gltf.string().c_str(),api_export.string().c_str(),"api_model",api_error,sizeof(api_error));
     if(api_status!=KIRIN_STATUS_OK||!fs::exists(api_export/"api_model.smd")||
        !fs::exists(api_export/"api_model.qc")||
-       !fs::exists(api_export/"materials.json"))return 26;
+       !fs::exists(api_export/"materials.json"))return fail_test(26);
     const auto smd_report=kirin::source::validate_smd_file(exported/"test_model.smd");
-    if(!smd_report.valid||smd_report.bone_count!=1||smd_report.triangle_count!=1)return 27;
+    if(!smd_report.valid||smd_report.bone_count!=1||smd_report.triangle_count!=1)return fail_test(27);
     char smd_error[256]={};
     if(kirin_validate_smd((exported/"test_model.smd").string().c_str(),
-                          smd_error,sizeof(smd_error))!=KIRIN_STATUS_OK)return 28;
+                          smd_error,sizeof(smd_error))!=KIRIN_STATUS_OK)return fail_test(28);
     const fs::path invalid_smd=root/"invalid.smd";
-    if(!text_file(invalid_smd,"version 1\nnodes\n0 \"root\" 9\nend\n"))return 29;
-    if(kirin::source::validate_smd_file(invalid_smd).valid)return 30;
+    if(!text_file(invalid_smd,"version 1\nnodes\n0 \"root\" 9\nend\n"))return fail_test(29);
+    if(kirin::source::validate_smd_file(invalid_smd).valid)return fail_test(30);
     const fs::path forward_parent_smd=root/"forward_parent.smd";
     const std::string forward_parent_content=
         "version 1\nnodes\n0 \"child\" 1\n1 \"root\" -1\nend\n"
@@ -184,28 +188,28 @@ int main(){
         "0 0 0 0 0 0 1 0 0 0\n"
         "0 1 0 0 0 0 1 1 0 0\n"
         "0 0 0 1 0 0 1 0 1 0\nend\n";
-    if(!text_file(forward_parent_smd,forward_parent_content))return 31;
+    if(!text_file(forward_parent_smd,forward_parent_content))return fail_test(31);
     const auto forward_report=kirin::source::validate_smd_file(forward_parent_smd);
-    if(!forward_report.valid||forward_report.bone_count!=2)return 32;
+    if(!forward_report.valid||forward_report.bone_count!=2)return fail_test(32);
     const fs::path skeleton_only_smd=root/"skeleton_only.smd";
     const std::string skeleton_only_content=
         "version 1\nnodes\n0 \"root\" -1\n1 \"pelvis\" 0\nend\n"
         "skeleton\ntime 0\n0 0 0 0 0 0 0\n1 0 0 10 0 0 0\nend\n"
         "triangles\nend\n";
-    if(!text_file(skeleton_only_smd,skeleton_only_content))return 35;
+    if(!text_file(skeleton_only_smd,skeleton_only_content))return fail_test(35);
     const auto skeleton_only=kirin::source::validate_smd_file(skeleton_only_smd,false);
     if(!skeleton_only.valid||skeleton_only.triangle_count!=0||
        skeleton_only.bones.size()!=2||skeleton_only.bones[1].name!="pelvis"||
-       skeleton_only.bones[1].translation[2]!=10.0)return 36;
-    if(kirin::source::validate_smd_file(skeleton_only_smd,true).valid)return 37;
+       skeleton_only.bones[1].translation[2]!=10.0)return fail_test(36);
+    if(kirin::source::validate_smd_file(skeleton_only_smd,true).valid)return fail_test(37);
 
     const fs::path cyclic_smd=root/"cyclic.smd";
-    if(!text_file(cyclic_smd,"version 1\nnodes\n0 \"a\" 1\n1 \"b\" 0\nend\n"))return 33;
-    if(kirin::source::validate_smd_file(cyclic_smd).valid)return 34;
+    if(!text_file(cyclic_smd,"version 1\nnodes\n0 \"a\" 1\n1 \"b\" 0\nend\n"))return fail_test(33);
+    if(kirin::source::validate_smd_file(cyclic_smd).valid)return fail_test(34);
 
     std::error_code cleanup_error;
     fs::remove_all(root,cleanup_error);
-    if(cleanup_error)return 40;
+    if(cleanup_error)return fail_test(40);
     fs::remove(outside,cleanup_error);
     return cleanup_error?41:0;
 }

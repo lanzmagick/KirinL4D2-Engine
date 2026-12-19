@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <sstream>
 #include <string>
 namespace fs=std::filesystem;
 bool write_text(const fs::path& p,const std::string& value){
@@ -37,9 +38,23 @@ int main(int argc,char** argv){
  std::ifstream log_input(log,std::ios::binary);
  const std::string log_text((std::istreambuf_iterator<char>(log_input)),std::istreambuf_iterator<char>());
  log_input.close();
+ std::istringstream log_lines(log_text);
+ std::string marker,game_argument,qc_argument;
+ std::getline(log_lines,marker);
+ std::getline(log_lines,marker);
+ std::getline(log_lines,game_argument);
+ std::getline(log_lines,qc_argument);
+ if(!game_argument.empty()&&game_argument.back()=='\\r')game_argument.pop_back();
+ if(!qc_argument.empty()&&qc_argument.back()=='\\r')qc_argument.pop_back();
+ std::error_code equivalent_error;
+ const bool game_matches=fs::equivalent(fs::path(game_argument),root/"game",equivalent_error);
+ equivalent_error.clear();
+ const bool qc_matches=fs::equivalent(fs::path(qc_argument),qc,equivalent_error);
  if(log_text.find("FAKE_STUDIOMDL")==std::string::npos||
-    log_text.find("-game")==std::string::npos||log_text.find(qc.string())==std::string::npos){
-  std::cerr<<"Compiler log mismatch:\n"<<log_text<<"\nExpected QC: "<<qc.string()<<'\n';
+    game_argument.empty()||qc_argument.empty()||!game_matches||!qc_matches){
+  std::cerr<<"Compiler log argument mismatch:\n"<<log_text
+           <<"\nExpected game: "<<(root/"game")
+           <<"\nExpected QC: "<<qc<<'\\n';
   return 5;
  }
  const fs::path fail_qc=root/"fail.qc";
