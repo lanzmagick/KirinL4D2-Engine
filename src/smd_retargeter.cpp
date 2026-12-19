@@ -161,15 +161,19 @@ bool parse_vertex(const std::string& line,std::size_t bones,Vertex& v,std::strin
  }
  std::string extra;if(row>>extra){error="Unexpected source vertex fields";return false;}return true;
 }
-bool write_qc(const fs::path& path,const std::string& name,std::string& error){
- const fs::path tmp(path.string()+".tmp");std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
- if(!out){error="Cannot open retarget QC";return false;}
+bool write_qc(const fs::path& staging_path,const std::string& name,std::string& error){
+ std::ofstream out(staging_path,std::ios::binary|std::ios::trunc);
+ if(!out){error="Cannot open retarget QC staging file";return false;}
+ out.imbue(std::locale::classic());
  out<<"$modelname \"models/kirin/"<<name<<".mdl\"\n"
     <<"$body \"body\" \""<<name<<".smd\"\n"
     <<"$surfaceprop \"flesh\"\n$cdmaterials \"models/kirin\"\n"
     <<"$sequence \"idle\" \""<<name<<".smd\" fps 30\n";
- out.flush();if(!out){out.close();std::error_code ignored;fs::remove(tmp,ignored);error="QC write failed";return false;}
- out.close();if(!out){std::error_code ignored;fs::remove(tmp,ignored);error="QC close failed";return false;}return true;
+ out.flush();
+ if(!out){out.close();std::error_code ignored;fs::remove(staging_path,ignored);error="Retarget QC write failed";return false;}
+ out.close();
+ if(!out){std::error_code ignored;fs::remove(staging_path,ignored);error="Retarget QC close failed";return false;}
+ return true;
 }
 bool install(const fs::path& tmp,const fs::path& dest,std::string& error){
  std::error_code ec;const auto st=fs::symlink_status(dest,ec);
