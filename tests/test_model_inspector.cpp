@@ -12,7 +12,7 @@
 namespace fs=std::filesystem;
 namespace {
 int fail_test(int code) {
-    std::cerr << "model_inspector regression failed at assertion " << code << '\\n';
+    std::cerr << "model_inspector regression failed at assertion " << code << '\n';
     return code;
 }
 void u16(std::vector<unsigned char>& out,std::uint16_t v){out.push_back(v&255U);out.push_back((v>>8U)&255U);}
