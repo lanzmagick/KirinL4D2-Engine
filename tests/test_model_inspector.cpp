@@ -135,7 +135,11 @@ int main(){
     const fs::path exported=root/"source_export";
     std::string export_error;
     const auto export_status=kirin::model::export_source_files(gltf,exported,"test_model",export_error);
-    if(export_status!=kirin::model::ExportStatus::Success)return fail_test(22);
+    if(export_status!=kirin::model::ExportStatus::Success) {
+        std::cerr<<"Model source export failed: status="<<static_cast<int>(export_status)
+                 <<" error="<<export_error<<'\n';
+        return fail_test(22);
+    }
     std::ifstream smd_input(exported/"test_model.smd",std::ios::binary);
     std::ifstream qc_input(exported/"test_model.qc",std::ios::binary);
     const std::string smd((std::istreambuf_iterator<char>(smd_input)),std::istreambuf_iterator<char>());

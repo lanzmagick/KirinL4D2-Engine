@@ -44,8 +44,8 @@ int main(int argc,char** argv){
  std::getline(log_lines,marker);
  std::getline(log_lines,game_argument);
  std::getline(log_lines,qc_argument);
- if(!game_argument.empty()&&game_argument.back()=='\\r')game_argument.pop_back();
- if(!qc_argument.empty()&&qc_argument.back()=='\\r')qc_argument.pop_back();
+ if(!game_argument.empty()&&game_argument.back()=='\r')game_argument.pop_back();
+ if(!qc_argument.empty()&&qc_argument.back()=='\r')qc_argument.pop_back();
  std::error_code equivalent_error;
  const bool game_matches=fs::equivalent(fs::path(game_argument),root/"game",equivalent_error);
  equivalent_error.clear();
@@ -54,7 +54,7 @@ int main(int argc,char** argv){
     game_argument.empty()||qc_argument.empty()||!game_matches||!qc_matches){
   std::cerr<<"Compiler log argument mismatch:\n"<<log_text
            <<"\nExpected game: "<<(root/"game")
-           <<"\nExpected QC: "<<qc<<'\\n';
+           <<"\nExpected QC: "<<qc<<'\n';
   return 5;
  }
  const fs::path fail_qc=root/"fail.qc";
