@@ -15,6 +15,7 @@
 #include <string>
 #include <system_error>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace kirin::model {
@@ -189,6 +190,43 @@ std::string mat_name(const cgltf_material* m,std::size_t i){
     while(!name.empty()&&name.front()=='.')name.erase(name.begin());
     if(name.empty()||name=="..")name="material_"+std::to_string(i);return name;
 }
+
+std::string material_key(const std::string& value) {
+    std::string key=value;
+    std::transform(key.begin(),key.end(),key.begin(),
+        [](unsigned char ch){return static_cast<char>(std::tolower(ch));});
+    return key;
+}
+
+std::vector<std::string> make_material_names(const cgltf_data& data) {
+    const std::size_t count=std::max<std::size_t>(
+        1,static_cast<std::size_t>(data.materials_count));
+    std::vector<std::string> names;
+    names.reserve(count);
+    std::unordered_set<std::string> used;
+
+    for(std::size_t index=0;index<count;++index) {
+        std::string base=data.materials_count
+            ?mat_name(&data.materials[index],index)
+            :"material_0";
+        while(!base.empty()&&base.back()=='.')base.pop_back();
+        if(base.empty())base="material_"+std::to_string(index);
+        if(base.size()>48)base.resize(48);
+
+        std::string candidate=base;
+        std::size_t suffix_index=1;
+        while(!used.insert(material_key(candidate)).second) {
+            const std::string suffix="_"+std::to_string(suffix_index++);
+            candidate=base;
+            if(candidate.size()+suffix.size()>48)
+                candidate.resize(48-suffix.size());
+            candidate+=suffix;
+        }
+        names.push_back(std::move(candidate));
+    }
+    return names;
+}
+
 bool valid_stem(const std::string& s){
     if(s.empty()||s.size()>48)return false;
     for(unsigned char c:s)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'))return false;
@@ -225,6 +263,7 @@ bool export_smd(const fs::path& source,const fs::path& temp,std::string& error){
     const auto loaded=cgltf_load_buffers(&opts,data.get(),ctx.source.string().c_str());
     if(loaded!=cgltf_result_success){error=ctx.error.empty()?"Buffer load failed":ctx.error;return false;}
     if(cgltf_validate(data.get())!=cgltf_result_success){error="Model binary payload failed validation";return false;}
+    const auto source_material_names=make_material_names(*data);
     if(data->skins_count>1){error="SMD export supports only one skin";return false;}
     const cgltf_skin* skin=data->skins_count?&data->skins[0]:nullptr;
     bool bound=false;
@@ -392,8 +431,10 @@ bool export_smd(const fs::path& source,const fs::path& temp,std::string& error){
                 normalize(vertex.normal);
                 return std::all_of(vertex.position.begin(),vertex.position.end(),[](double x){return std::isfinite(x);});
             };
-            const std::size_t material_index=p.material?static_cast<std::size_t>(p.material-data->materials):0;
-            const std::string mat=mat_name(p.material,material_index);
+            const std::size_t material_index=p.material
+                ?static_cast<std::size_t>(p.material-data->materials):0;
+            const std::string mat=material_index<source_material_names.size()
+                ?source_material_names[material_index]:"material_0";
             const auto emit=[&](std::uint32_t ia,std::uint32_t ib,std::uint32_t ic)->bool{
                 Vertex v[3];
                 if(!make_vertex(ia,v[0])||!make_vertex(ib,v[1])||!make_vertex(ic,v[2]))return false;
@@ -641,8 +682,164 @@ bool write_texture_view(std::ostream& output,const char* key,
     return static_cast<bool>(output);
 }
 
+
+bool has_usable_texture(const cgltf_texture_view& view,const fs::path& root) {
+    if(view.texture==nullptr)return false;
+    const cgltf_image* image=texture_image(*view.texture);
+    if(image==nullptr||image->uri==nullptr)return false;
+    if(std::string(image->uri).rfind("data:",0)==0)return false;
+    return inspect_texture_path(root,image->uri)==TexturePathState::Safe;
+}
+
+bool has_emissive_factor(const cgltf_material& material) {
+    for(std::size_t index=0;index<3;++index) {
+        if(material.emissive_factor[index]>0.000001F)return true;
+    }
+    return false;
+}
+
+bool write_vmt_template(const fs::path& directory,const std::string& name,
+                        const cgltf_material& material,const fs::path& source_root,
+                        std::string& error) {
+    const fs::path final=directory/(name+".vmt");
+    const fs::path temporary(final.string()+".tmp");
+    const bool base_available=material.has_pbr_metallic_roughness&&
+        has_usable_texture(material.pbr_metallic_roughness.base_color_texture,source_root);
+    const bool normal_available=has_usable_texture(material.normal_texture,source_root);
+
+    std::ofstream output(temporary,std::ios::binary|std::ios::trunc);
+    if(!output) {
+        error="Cannot open temporary VMT file: "+temporary.string();
+        return false;
+    }
+    output.imbue(std::locale::classic());
+    output<<std::fixed<<std::setprecision(6);
+    output<<(material.unlit?"UnlitGeneric":"VertexLitGeneric")<<"\n{\n";
+    output<<"    \"$basetexture\" \""
+          <<(base_available?"models/kirin/"+name+"_base":"vgui/white")<<"\"\n";
+    output<<"    \"$surfaceprop\" \"flesh\"\n";
+    if(normal_available)
+        output<<"    \"$bumpmap\" \"models/kirin/"<<name<<"_normal\"\n";
+
+    if(material.alpha_mode==cgltf_alpha_mode_mask) {
+        output<<"    \"$alphatest\" \"1\"\n";
+        output<<"    \"$alphatestreference\" \""<<material.alpha_cutoff<<"\"\n";
+    } else if(material.alpha_mode==cgltf_alpha_mode_blend) {
+        output<<"    \"$translucent\" \"1\"\n";
+    }
+    if(material.double_sided)output<<"    \"$nocull\" \"1\"\n";
+    if(has_emissive_factor(material))output<<"    \"$selfillum\" \"1\"\n";
+
+    const cgltf_float default_color[4]={1.0F,1.0F,1.0F,1.0F};
+    const auto& pbr=material.pbr_metallic_roughness;
+    const cgltf_float* color=material.has_pbr_metallic_roughness
+        ?pbr.base_color_factor:default_color;
+    const cgltf_float metallic=material.has_pbr_metallic_roughness?pbr.metallic_factor:1.0F;
+    const cgltf_float roughness=material.has_pbr_metallic_roughness?pbr.roughness_factor:1.0F;
+    output<<"    // Source VMT template; glTF PBR is preserved as metadata, not converted 1:1.\n";
+    output<<"    // base_color_factor ["<<color[0]<<" "<<color[1]<<" "<<color[2]<<" "<<color[3]<<"]\n";
+    output<<"    // metallic_factor "<<metallic<<"\n";
+    output<<"    // roughness_factor "<<roughness<<"\n";
+    output<<"    // emissive_factor ["<<material.emissive_factor[0]<<" "
+          <<material.emissive_factor[1]<<" "<<material.emissive_factor[2]<<"]\n";
+    output<<"}\n";
+    output.flush();
+    if(!output) {
+        output.close();
+        std::error_code ignored;fs::remove(temporary,ignored);
+        error="Failed while writing VMT file: "+final.string();
+        return false;
+    }
+    output.close();
+    if(!output) {
+        std::error_code ignored;fs::remove(temporary,ignored);
+        error="Could not close VMT file: "+final.string();
+        return false;
+    }
+    if(!install_output(temporary,final,error)) {
+        std::error_code ignored;fs::remove(temporary,ignored);
+        return false;
+    }
+    return true;
+}
+
+bool install_directory_transactionally(const fs::path& staged,const fs::path& destination,
+                                       std::string& error) {
+    std::error_code ec;
+    const auto staged_status=fs::symlink_status(staged,ec);
+    if(ec||fs::is_symlink(staged_status)||!fs::is_directory(staged_status)) {
+        error="Material staging directory is missing or invalid";
+        return false;
+    }
+
+    bool had_destination=false;
+    ec.clear();
+    const auto destination_status=fs::symlink_status(destination,ec);
+    if(!ec&&fs::exists(destination_status)) {
+        if(fs::is_symlink(destination_status)||!fs::is_directory(destination_status)) {
+            error="Existing materials output must be a regular directory";
+            return false;
+        }
+        had_destination=true;
+    } else if(ec&&ec!=std::errc::no_such_file_or_directory) {
+        error="Cannot inspect existing materials output: "+ec.message();
+        return false;
+    }
+
+    const fs::path backup=destination.parent_path()/
+        (destination.filename().string()+".backup");
+    ec.clear();
+    const auto backup_status=fs::symlink_status(backup,ec);
+    if(!ec&&fs::exists(backup_status)) {
+        error="A previous materials backup exists; inspect it before retrying";
+        return false;
+    }
+    if(ec&&ec!=std::errc::no_such_file_or_directory) {
+        error="Cannot inspect materials backup path: "+ec.message();
+        return false;
+    }
+
+    if(had_destination) {
+        ec.clear();fs::rename(destination,backup,ec);
+        if(ec) {
+            error="Cannot stage existing materials directory: "+ec.message();
+            return false;
+        }
+    }
+
+    ec.clear();fs::rename(staged,destination,ec);
+    if(ec) {
+        const std::string install_error=ec.message();
+        if(had_destination) {
+            std::error_code rollback;
+            fs::rename(backup,destination,rollback);
+            if(rollback)
+                error="Material installation failed ("+install_error+
+                      ") and previous directory rollback failed ("+rollback.message()+")";
+            else
+                error="Material installation failed; previous directory restored: "+install_error;
+        } else {
+            error="Cannot install materials directory: "+install_error;
+        }
+        return false;
+    }
+
+    if(had_destination) {
+        ec.clear();fs::remove_all(backup,ec);
+        if(ec) {
+            std::error_code remove_new,rollback;
+            fs::remove_all(destination,remove_new);
+            fs::rename(backup,destination,rollback);
+            error="Could not remove old materials backup; new directory was rolled back";
+            if(remove_new||rollback)error+=" but rollback is incomplete";
+            return false;
+        }
+    }
+    return true;
+}
+
 bool write_material_manifest(const fs::path& model_file,const fs::path& output_file,
-                             std::string& error) {
+                             const fs::path& material_stage,std::string& error) {
     FileContext context;
     std::error_code ec;
     context.source=fs::canonical(model_file,ec);
@@ -675,6 +872,25 @@ bool write_material_manifest(const fs::path& model_file,const fs::path& output_f
         return false;
     }
 
+    const auto exported_material_names=make_material_names(*data);
+    std::error_code stage_error;
+    const auto stage_status=fs::symlink_status(material_stage,stage_error);
+    if(!stage_error&&fs::exists(stage_status)) {
+        error="Material staging directory already exists";
+        return false;
+    }
+    if(stage_error&&stage_error!=std::errc::no_such_file_or_directory) {
+        error="Cannot inspect material staging directory: "+stage_error.message();
+        return false;
+    }
+    stage_error.clear();
+    const fs::path vmt_directory=material_stage/"models"/"kirin";
+    fs::create_directories(vmt_directory,stage_error);
+    if(stage_error) {
+        error="Cannot create VMT staging directory: "+stage_error.message();
+        return false;
+    }
+
     const fs::path temporary(output_file.string()+".tmp");
     std::ofstream output(temporary,std::ios::binary|std::ios::trunc);
     if(!output) {
@@ -688,11 +904,17 @@ bool write_material_manifest(const fs::path& model_file,const fs::path& output_f
           <<"\",\n  \"source_file\":\""<<json_escape(context.source.filename().generic_string())
           <<"\",\n  \"materials\": [";
 
-    for(cgltf_size index=0;index<data->materials_count;++index) {
-        const cgltf_material& material=data->materials[index];
+    const cgltf_size material_count=static_cast<cgltf_size>(exported_material_names.size());
+    const cgltf_material default_material{};
+    for(cgltf_size index=0;index<material_count;++index) {
+        const cgltf_material& material=data->materials_count
+            ?data->materials[index]:default_material;
+        const std::string& material_name=exported_material_names[index];
         if(index) output<<",";
         output<<"\n    {\n      \"index\": "<<index
-              <<",\n      \"name\":\""<<json_escape(mat_name(&material,index))<<"\"";
+              <<",\n      \"name\":\""<<json_escape(material_name)<<"\""
+              <<",\n      \"vmt_file\":\"materials/models/kirin/"
+              <<json_escape(material_name)<<".vmt\"";
 
         const auto& pbr=material.pbr_metallic_roughness;
         const cgltf_float default_color[4]={1.0F,1.0F,1.0F,1.0F};
@@ -736,6 +958,20 @@ bool write_material_manifest(const fs::path& model_file,const fs::path& output_f
         }
         output<<",\n      \"double_sided\":"<<(material.double_sided?"true":"false")
               <<",\n      \"unlit\":"<<(material.unlit?"true":"false")
+
+        const bool base_available=material.has_pbr_metallic_roughness&&
+            has_usable_texture(pbr.base_color_texture,context.root);
+        const bool normal_available=has_usable_texture(material.normal_texture,context.root);
+        output<<",\n      \"texture_outputs\":{\"base_color\":";
+        if(base_available)output<<"\"models/kirin/"<<json_escape(material_name)<<"_base\"";
+        else output<<"null";
+        output<<",\"normal\":";
+        if(normal_available)output<<"\"models/kirin/"<<json_escape(material_name)<<"_normal\"";
+        else output<<"null";
+        output<<"}";
+        if(!write_vmt_template(vmt_directory,material_name,material,context.root,error)) {
+            output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+        }
               <<",\n      \"textures\":{\n";
 
         bool ok=true;
@@ -803,9 +1039,11 @@ ExportStatus export_source_files(const fs::path& model_file,const fs::path& outp
         if(ec||!fs::is_directory(output_directory)){error="Cannot create output directory";return ExportStatus::IoError;}
         const fs::path smd=output_directory/(model_name+".smd"),qc=output_directory/(model_name+".qc");
         const fs::path manifest=output_directory/"materials.json";
+        const fs::path materials=output_directory/"materials";
+        const fs::path materials_tmp=output_directory/"materials.tmp";
         const fs::path smd_tmp(smd.string()+".tmp"),qc_tmp(qc.string()+".tmp");
         const fs::path manifest_tmp(manifest.string()+".tmp");
-        for(const auto& p:{smd,qc,manifest,smd_tmp,qc_tmp,manifest_tmp}){
+        for(const auto& p:{smd,qc,manifest,materials,materials_tmp,smd_tmp,qc_tmp,manifest_tmp}){
             const auto st=fs::symlink_status(p,ec);
             if(!ec&&fs::is_symlink(st)){error="Output path is a symlink: "+p.string();return ExportStatus::IoError;}
             ec.clear();
@@ -818,15 +1056,29 @@ ExportStatus export_source_files(const fs::path& model_file,const fs::path& outp
             return ExportStatus::UnsupportedModel;
         }
         if(!write_qc(qc_tmp,model_name,error)){fs::remove(smd_tmp,ec);return ExportStatus::IoError;}
-        if(!write_material_manifest(model_file,manifest_tmp,error)){
+        if(!write_material_manifest(model_file,manifest_tmp,materials_tmp,error)){
             fs::remove(smd_tmp,ec);
             fs::remove(qc_tmp,ec);
             fs::remove(manifest_tmp,ec);
+            fs::remove_all(materials_tmp,ec);
             return ExportStatus::IoError;
         }
-        if(!install_output(smd_tmp,smd,error)){fs::remove(smd_tmp,ec);fs::remove(qc_tmp,ec);return ExportStatus::IoError;}
-        if(!install_output(qc_tmp,qc,error)){fs::remove(qc_tmp,ec);fs::remove(smd,ec);fs::remove(manifest_tmp,ec);return ExportStatus::IoError;}
-        if(!install_output(manifest_tmp,manifest,error)){fs::remove(manifest_tmp,ec);fs::remove(smd,ec);fs::remove(qc,ec);return ExportStatus::IoError;}
+        if(!install_output(smd_tmp,smd,error)){
+            fs::remove(smd_tmp,ec);fs::remove(qc_tmp,ec);fs::remove(manifest_tmp,ec);
+            fs::remove_all(materials_tmp,ec);return ExportStatus::IoError;
+        }
+        if(!install_output(qc_tmp,qc,error)){
+            fs::remove(qc_tmp,ec);fs::remove(smd,ec);fs::remove(manifest_tmp,ec);
+            fs::remove_all(materials_tmp,ec);return ExportStatus::IoError;
+        }
+        if(!install_output(manifest_tmp,manifest,error)){
+            fs::remove(manifest_tmp,ec);fs::remove(smd,ec);fs::remove(qc,ec);
+            fs::remove_all(materials_tmp,ec);return ExportStatus::IoError;
+        }
+        if(!install_directory_transactionally(materials_tmp,materials,error)){
+            fs::remove(smd,ec);fs::remove(qc,ec);fs::remove(manifest,ec);
+            fs::remove_all(materials_tmp,ec);return ExportStatus::IoError;
+        }
         return ExportStatus::Success;
     }catch(const fs::filesystem_error& e){error=e.what();return ExportStatus::IoError;}
      catch(const std::exception& e){error=e.what();return ExportStatus::IoError;}

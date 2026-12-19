@@ -48,7 +48,7 @@ std::string json(const std::string& uri,std::size_t size){
 "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,
 "JOINTS_0":3,"WEIGHTS_0":4},"indices":5,"material":0}]}],"skins":[{"joints":[1]}],
 "images":[{"uri":"textures/body.png"},{"uri":"../outside.png"}],"textures":[{"source":0},{"source":1}],
-"materials":[{"name":"body","pbrMetallicRoughness":{"baseColorFactor":[0.8,0.7,0.6,1.0],"metallicFactor":0.2,"roughnessFactor":0.7,"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}],
+"materials":[{"name":"body","alphaMode":"MASK","alphaCutoff":0.42,"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0.8,0.7,0.6,1.0],"metallicFactor":0.2,"roughnessFactor":0.7,"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}],
 "buffers":[)json"+buffer+R"json(],"bufferViews":[
 {"buffer":0,"byteOffset":0,"byteLength":36,"target":34962},
 {"buffer":0,"byteOffset":36,"byteLength":36,"target":34962},
@@ -173,6 +173,19 @@ int main(){
         return fail_test(39);
     }
 
+    const fs::path vmt_path=exported/"materials"/"models"/"kirin"/"body.vmt";
+    std::ifstream vmt_input(vmt_path,std::ios::binary);
+    const std::string vmt((std::istreambuf_iterator<char>(vmt_input)),
+                          std::istreambuf_iterator<char>());
+    vmt_input.close();
+    if(vmt.find("VertexLitGeneric")==std::string::npos||
+       vmt.find("\"$basetexture\" \"models/kirin/body_base\"")==std::string::npos||
+       vmt.find("\"$alphatest\" \"1\"")==std::string::npos||
+       vmt.find("\"$alphatestreference\" \"0.420000\"")==std::string::npos||
+       vmt.find("\"$nocull\" \"1\"")==std::string::npos||
+       vmt.find("\"$bumpmap\"")!=std::string::npos)return fail_test(42);
+
+
     if(kirin::model::export_source_files(gltf,exported,"../escape",export_error)!=
        kirin::model::ExportStatus::UnsupportedModel)return fail_test(25);
     const fs::path api_export=root/"api_export";
@@ -181,7 +194,8 @@ int main(){
         gltf.string().c_str(),api_export.string().c_str(),"api_model",api_error,sizeof(api_error));
     if(api_status!=KIRIN_STATUS_OK||!fs::exists(api_export/"api_model.smd")||
        !fs::exists(api_export/"api_model.qc")||
-       !fs::exists(api_export/"materials.json"))return fail_test(26);
+       !fs::exists(api_export/"materials.json")||
+       !fs::exists(api_export/"materials"/"models"/"kirin"/"body.vmt"))return fail_test(26);
     const auto smd_report=kirin::source::validate_smd_file(exported/"test_model.smd");
     if(!smd_report.valid||smd_report.bone_count!=1||smd_report.triangle_count!=1)return fail_test(27);
     char smd_error[256]={};

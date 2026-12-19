@@ -115,3 +115,15 @@ hasil dianggap playable.
 - [x] Add Windows CI build/test job.
 - [ ] Run with a real L4D2 studiomdl and real model source files.
 - [ ] Load compiled model in L4D2 and verify material, skeleton and playability.
+
+
+## Status v0.7.0 - Source VMT template generation
+- [x] Generate one VMT per glTF material with unique path-safe material names.
+- [x] Emit VertexLitGeneric or UnlitGeneric template.
+- [x] Add base texture and normal-map references only for safe local images.
+- [x] Map glTF MASK/BLEND alpha and double-sided flags to Source material flags.
+- [x] Preserve glTF PBR values as metadata; do not claim 1:1 metallic-roughness conversion.
+- [x] Stage and transactionally replace the generated materials directory.
+- [x] Test VMT content and file layout in Linux/Windows CI.
+- [ ] Convert source/embedded images to VTF with a compatible user-provided tool.
+- [ ] Validate VMT/VTF through real L4D2 material loading.

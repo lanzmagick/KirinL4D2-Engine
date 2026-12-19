@@ -9,13 +9,13 @@ Engine through the versioned C ABI in include/kirin/c_api.h.
 - kirin_engine_version() returns the Engine release version.
 - kirin_inspect_model_json() validates glTF/GLB local buffers, geometry, indices,
   skinning references and bounds.
-- kirin_export_model_source() writes reference SMD and a starter QC.
+- kirin_export_model_source() writes reference SMD, starter QC, materials.json and Source VMT templates.
 - kirin_validate_addon_json() returns the addon validation JSON.
 - kirin_build_addon_zip() validates an addon and packages it as ZIP.
 
 The model exporter receives the glTF/GLB path, output directory and lowercase
 model stem. It creates a matching SMD and QC. It does not compile MDL/VVD/VTX
-or generate VTF/VMT. The SMD/QC still require studiomdl and in-game validation.
+or convert source images to VTF. It emits VMT templates only. The SMD/QC still require studiomdl and in-game validation.
 
 For JSON report functions, call with output=NULL and capacity=0 first.
 required_capacity includes the trailing NUL byte. Allocate that size and call
@@ -62,3 +62,8 @@ studiomdl executable, game directory, QC file and compile log path. It does not
 invoke a shell, captures process output and checks compiled MDL/VVD/VTX files.
 Fake compiler tests validate process orchestration only, not compatibility with
 the real L4D2 compiler.
+
+
+VMT templates retain glTF PBR properties as metadata; Source's VertexLitGeneric
+is not treated as a direct metallic-roughness equivalent. VTF conversion and
+visual validation with the real L4D2 material system remain pending.

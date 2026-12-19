@@ -39,9 +39,9 @@ dan dikompilasi dengan studiomdl. Fail SMD/QC tidak bermaksud model playable.
     ./build/kirin_model_export /path/to/model.glb ./export my_character
     ./build/kirin_validate_smd ./export/my_character.smd
 
-Eksport menghasilkan my_character.smd, my_character.qc dan materials.json. QC menunjuk kepada
-models/kirin/my_character.mdl serta models/kirin untuk material. Letakkan VMT
-dan VTF yang sah di laluan material tersebut sebelum compile.
+Eksport menghasilkan my_character.smd, my_character.qc, materials.json dan
+materials/models/kirin/*.vmt. VMT template merujuk nama VTF yang dijangka;
+imej asal belum ditukar kepada VTF secara automatik.
 
 ## Pembahagian repo
 

@@ -85,6 +85,10 @@ jobs:
           ./build/kirin_model_export fixture.glb export ci_fixture
           test -s export/ci_fixture.smd
           test -s export/ci_fixture.qc
+          test -s export/materials/models/kirin/body.vmt
+          grep -q 'VertexLitGeneric' export/materials/models/kirin/body.vmt
+          grep -q '\$basetexture' export/materials/models/kirin/body.vmt
+          grep -q '\$alphatest' export/materials/models/kirin/body.vmt
           test -s export/materials.json
           python3 -m json.tool export/materials.json > /dev/null
           grep -q '"base_color_factor"' export/materials.json
