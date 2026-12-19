@@ -12,6 +12,6 @@ int main(int argc,char** argv) {
         std::cerr<<"Source export failed: "<<error<<'\n';
         return status==kirin::model::ExportStatus::IoError?3:1;
     }
-    std::cout<<"Reference SMD and starter QC exported. studiomdl compilation is not performed.\n";
+    std::cout<<"Reference SMD, starter QC, materials.json and VMT templates exported.\n";
     return 0;
 }

@@ -86,3 +86,10 @@ below models/ inside the game directory. The launcher captures stdout/stderr,
 enforces a bounded timeout and only reports success when non-empty MDL, VVD
 and one VTX companion are present. CI uses a fake compiler; a real L4D2 compiler
 and in-game validation are still required.
+
+
+The exporter also creates Source VMT templates under
+materials/models/kirin/. VMT entries only point to expected VTF names when a
+safe local source image exists. The Engine does not yet convert PNG/JPEG or
+embedded images to VTF; use a compatible external tool and validate the result
+with the real L4D2 material system.
