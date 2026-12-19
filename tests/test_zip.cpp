@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -18,7 +19,10 @@ int main() {
     const fs::path archive = root / "test.zip";
     std::string error;
     const kirin::zip::Entry entry{source, "models/model.txt"};
-    assert(kirin::kEngineApiVersion == 1);
+    if (kirin::kEngineApiVersion != 1) {
+        std::cerr << "Unexpected C ABI version: " << kirin::kEngineApiVersion << '\n';
+        return 6;
+    }
     if (!kirin::zip::write_archive({entry}, archive, error)) return 1;
     std::ifstream in(archive, std::ios::binary);
     std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -27,6 +31,12 @@ int main() {
     if (kirin::zip::write_archive({entry, entry}, archive, error)) return 3;
     if (kirin::zip::write_archive({{source, "../escape.txt"}}, archive, error)) return 4;
     if (kirin::zip::write_archive({{source, "/absolute.txt"}}, archive, error)) return 5;
-    fs::remove_all(root);
+    in.close();
+    std::error_code cleanup_error;
+    fs::remove_all(root, cleanup_error);
+    if (cleanup_error) {
+        std::cerr << "ZIP test cleanup failed: " << cleanup_error.message() << '\n';
+        return 7;
+    }
     return 0;
 }

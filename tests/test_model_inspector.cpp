@@ -135,6 +135,8 @@ int main(){
     std::ifstream qc_input(exported/"test_model.qc",std::ios::binary);
     const std::string smd((std::istreambuf_iterator<char>(smd_input)),std::istreambuf_iterator<char>());
     const std::string qc((std::istreambuf_iterator<char>(qc_input)),std::istreambuf_iterator<char>());
+    smd_input.close();
+    qc_input.close();
     if(smd.find("version 1\nnodes\n0 \"root_joint\" -1\nend\nskeleton\ntime 0\n")==std::string::npos)return 22;
     if(smd.find("triangles\n")==std::string::npos||smd.find(" 1 0 1.000000")==std::string::npos)return 23;
     if(qc.find("$modelname \"models/kirin/test_model.mdl\"")==std::string::npos||
@@ -143,6 +145,7 @@ int main(){
     std::ifstream manifest_file(exported/"materials.json",std::ios::binary);
     const std::string manifest((std::istreambuf_iterator<char>(manifest_file)),
                                std::istreambuf_iterator<char>());
+    manifest_file.close();
     if(manifest.find("\"schema_version\": 1")==std::string::npos||
        manifest.find("\"name\":\"body\"")==std::string::npos||
        manifest.find("\"workflow\":\"metallic_roughness\"")==std::string::npos||
@@ -194,5 +197,9 @@ int main(){
     if(!text_file(cyclic_smd,"version 1\nnodes\n0 \"a\" 1\n1 \"b\" 0\nend\n"))return 33;
     if(kirin::source::validate_smd_file(cyclic_smd).valid)return 34;
 
-    fs::remove_all(root);std::error_code ignored;fs::remove(outside,ignored);return 0;
+    std::error_code cleanup_error;
+    fs::remove_all(root,cleanup_error);
+    if(cleanup_error)return 40;
+    fs::remove(outside,cleanup_error);
+    return cleanup_error?41:0;
 }

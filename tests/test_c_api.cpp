@@ -57,16 +57,20 @@ int main() {
     std::ifstream input(archive, std::ios::binary);
     char signature[4] = {};
     input.read(signature, sizeof(signature));
-    if (!input || signature[0] != 'P' || signature[1] != 'K' ||
-        static_cast<unsigned char>(signature[2]) != 3 ||
-        static_cast<unsigned char>(signature[3]) != 4) return 14;
+    const bool signature_valid = input && signature[0] == 'P' && signature[1] == 'K' &&
+        static_cast<unsigned char>(signature[2]) == 3 &&
+        static_cast<unsigned char>(signature[3]) == 4;
+    input.close();
+    if (!signature_valid) return 14;
 
     const fs::path invalid_archive = root / "inside.zip";
     status = kirin_build_addon_zip(root.string().c_str(), invalid_archive.string().c_str(),
                                    error, sizeof(error));
     if (status != KIRIN_STATUS_INVALID_ARGUMENT || fs::exists(invalid_archive)) return 15;
 
-    fs::remove_all(root);
-    fs::remove(archive);
-    return 0;
+    std::error_code cleanup_error;
+    fs::remove_all(root,cleanup_error);
+    if(cleanup_error)return 16;
+    fs::remove(archive,cleanup_error);
+    return cleanup_error?17:0;
 }

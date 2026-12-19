@@ -22,8 +22,15 @@ int main() {
     put(root / "materials/models/survivors/anime/body.vmt");
     const auto ok = kirin::addon::inspect(root);
     if (!ok.valid() || ok.model_count != 1 || ok.material_count != 1) return 3;
+#if defined(_WIN32)
+    // NTFS is normally case-insensitive, so use a distinct uppercase extension
+    // fixture to verify that the validator still recognises Source model files.
+    put(root / "models/survivors/SURVIVOR_OTHER.MDL");
+#else
     put(root / "models/survivors/SURVIVOR_MECHANIC.MDL");
-    if (kirin::addon::inspect(root).valid()) return 4;
+#endif
+    const auto collision = kirin::addon::inspect(root);
+    if (collision.valid()) return 4;
     fs::remove_all(root);
     return 0;
 }
