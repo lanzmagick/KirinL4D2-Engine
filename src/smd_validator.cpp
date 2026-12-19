@@ -208,7 +208,7 @@ SmdValidationReport validate_smd_file(const fs::path& path, bool require_triangl
                 return report;
             }
             if (line == "end") break;
-            if (parents.size() >= kMaxBones) {
+            if (report.bones.size() >= kMaxBones) {
                 report.message = "SMD exceeds the 128-bone limit";
                 return report;
             }
