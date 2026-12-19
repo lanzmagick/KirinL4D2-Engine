@@ -24,24 +24,39 @@ int main(){
  const auto good=kirin::source::compile_with_studiomdl(compiler,root/"game",qc,log,5000);
  if(!good.success||good.status!=kirin::source::CompileStatus::Success||
     good.exit_code!=0||good.outputs.size()!=3||!fs::exists(log)){
-  std::cerr<<"Compile success case: "<<good.message<<'\n';return 4;
+  std::cerr<<"Compile success case: status="<<static_cast<int>(good.status)
+           <<" exit="<<good.exit_code<<" outputs="<<good.outputs.size()
+           <<" message="<<good.message<<'\n';return 4;
  }
  std::ifstream log_input(log,std::ios::binary);
  const std::string log_text((std::istreambuf_iterator<char>(log_input)),std::istreambuf_iterator<char>());
+ log_input.close();
  if(log_text.find("FAKE_STUDIOMDL")==std::string::npos||
-    log_text.find("-game")==std::string::npos||log_text.find(qc.string())==std::string::npos)return 5;
+    log_text.find("-game")==std::string::npos||log_text.find(qc.string())==std::string::npos){
+  std::cerr<<"Compiler log mismatch:\n"<<log_text<<"\nExpected QC: "<<qc.string()<<'\n';
+  return 5;
+ }
  const fs::path fail_qc=root/"fail.qc";
  if(!write_text(fail_qc,"$modelname \"models/kirin/fail.mdl\"\n"))return 6;
  const auto failed=kirin::source::compile_with_studiomdl(compiler,root/"game",fail_qc,root/"logs"/"failed.log",5000);
- if(failed.success||failed.status!=kirin::source::CompileStatus::CompilerFailed||failed.exit_code!=7)return 7;
+ if(failed.success||failed.status!=kirin::source::CompileStatus::CompilerFailed||failed.exit_code!=7){
+  std::cerr<<"Failure propagation mismatch: status="<<static_cast<int>(failed.status)
+           <<" exit="<<failed.exit_code<<" message="<<failed.message<<'\n';return 7;
+ }
  const fs::path missing_qc=root/"no_output.qc";
  if(!write_text(missing_qc,"$modelname \"models/kirin/missing.mdl\"\n"))return 8;
  const auto missing=kirin::source::compile_with_studiomdl(compiler,root/"game",missing_qc,root/"logs"/"missing.log",5000);
- if(missing.success||missing.status!=kirin::source::CompileStatus::MissingOutput||missing.exit_code!=0)return 9;
+ if(missing.success||missing.status!=kirin::source::CompileStatus::MissingOutput||missing.exit_code!=0){
+  std::cerr<<"Missing output check mismatch: status="<<static_cast<int>(missing.status)
+           <<" exit="<<missing.exit_code<<" message="<<missing.message<<'\n';return 9;
+ }
  const fs::path slow_qc=root/"slow.qc";
  if(!write_text(slow_qc,"$modelname \"models/kirin/slow.mdl\"\n"))return 10;
  const auto timed=kirin::source::compile_with_studiomdl(compiler,root/"game",slow_qc,root/"logs"/"timeout.log",100);
- if(timed.success||timed.status!=kirin::source::CompileStatus::TimedOut||!timed.timed_out||timed.exit_code!=124)return 11;
+ if(timed.success||timed.status!=kirin::source::CompileStatus::TimedOut||!timed.timed_out||timed.exit_code!=124){
+  std::cerr<<"Timeout check mismatch: status="<<static_cast<int>(timed.status)
+           <<" timed_out="<<timed.timed_out<<" exit="<<timed.exit_code<<'\n';return 11;
+ }
  const fs::path unsafe_qc=root/"unsafe.qc";
  if(!write_text(unsafe_qc,"$modelname \"../outside.mdl\"\n"))return 12;
  const fs::path unsafe_log=root/"logs"/"unsafe.log";
@@ -57,5 +72,7 @@ int main(){
  if(api_status!=KIRIN_STATUS_OK||exit_code!=0){
   std::cerr<<"C API compile failed: "<<static_cast<int>(api_status)<<" "<<api_error<<'\n';return 15;
  }
- fs::remove_all(root,ec);return 0;
+ fs::remove_all(root,ec);
+ if(ec){std::cerr<<"Compiler test cleanup failed: "<<ec.message()<<'\n';return 16;}
+ return 0;
 }

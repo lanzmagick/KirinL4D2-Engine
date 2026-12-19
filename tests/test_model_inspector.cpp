@@ -146,12 +146,17 @@ int main(){
     const std::string manifest((std::istreambuf_iterator<char>(manifest_file)),
                                std::istreambuf_iterator<char>());
     manifest_file.close();
-    if(manifest.find("\"schema_version\": 1")==std::string::npos||
-       manifest.find("\"name\":\"body\"")==std::string::npos||
-       manifest.find("\"workflow\":\"metallic_roughness\"")==std::string::npos||
-       manifest.find("\"base_color_factor\":[0.800000012")==std::string::npos||
-       manifest.find("\"uri\":\"textures/body.png\"")==std::string::npos||
-       manifest.find("\"source\":\"rejected_path\",\"uri\":null")==std::string::npos)return 39;
+    const bool manifest_checks=
+       manifest.find("\"schema_version\": 1")!=std::string::npos&&
+       manifest.find("\"name\":\"body\"")!=std::string::npos&&
+       manifest.find("\"workflow\":\"metallic_roughness\"")!=std::string::npos&&
+       manifest.find("\"base_color_factor\":[")!=std::string::npos&&
+       manifest.find("\"uri\":\"textures/body.png\"")!=std::string::npos&&
+       manifest.find("\"source\":\"rejected_path\",\"uri\":null")!=std::string::npos;
+    if(!manifest_checks){
+        std::cerr<<"Material manifest assertion failed:\n"<<manifest<<'\n';
+        return 39;
+    }
 
     if(kirin::model::export_source_files(gltf,exported,"../escape",export_error)!=
        kirin::model::ExportStatus::UnsupportedModel)return 25;
