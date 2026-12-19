@@ -442,6 +442,348 @@ bool install_output(const fs::path& temp,const fs::path& final,std::string& erro
     if(ec){error="Cannot install output file: "+final.string();return false;}
     return true;
 }
+
+std::string json_escape(const std::string& value) {
+    std::string result;
+    result.reserve(value.size()+8);
+    static constexpr char hex[]="0123456789abcdef";
+    for(unsigned char ch:value) {
+        switch(ch) {
+        case '"': result+="\\\""; break;
+        case '\\': result+="\\\\"; break;
+        case '\b': result+="\\b"; break;
+        case '\f': result+="\\f"; break;
+        case '\n': result+="\\n"; break;
+        case '\r': result+="\\r"; break;
+        case '\t': result+="\\t"; break;
+        default:
+            if(ch<0x20) {
+                result+="\\u00";
+                result.push_back(hex[(ch>>4)&15]);
+                result.push_back(hex[ch&15]);
+            } else result.push_back(static_cast<char>(ch));
+        }
+    }
+    return result;
+}
+
+int hex_value(char ch) {
+    if(ch>='0'&&ch<='9') return ch-'0';
+    if(ch>='a'&&ch<='f') return ch-'a'+10;
+    if(ch>='A'&&ch<='F') return ch-'A'+10;
+    return -1;
+}
+
+bool decode_texture_uri(const std::string& uri,std::string& decoded) {
+    decoded.clear();
+    if(uri.empty()||uri.front()=='/'||uri.find('\\')!=std::string::npos||
+       uri.find(':')!=std::string::npos||uri.find('?')!=std::string::npos||
+       uri.find('#')!=std::string::npos) return false;
+
+    for(std::size_t i=0;i<uri.size();++i) {
+        const unsigned char ch=static_cast<unsigned char>(uri[i]);
+        if(ch=='%') {
+            if(i+2>=uri.size()) return false;
+            const int high=hex_value(uri[i+1]),low=hex_value(uri[i+2]);
+            if(high<0||low<0) return false;
+            const char value=static_cast<char>((high<<4)|low);
+            if(value=='/'||value=='\\'||value==':'||
+               static_cast<unsigned char>(value)<0x20) return false;
+            decoded.push_back(value);
+            i+=2;
+        } else {
+            if(ch<0x20) return false;
+            decoded.push_back(static_cast<char>(ch));
+        }
+    }
+
+    const fs::path relative(decoded);
+    if(relative.empty()||relative.is_absolute()||relative.has_root_name()||
+       relative.has_root_directory()) return false;
+    for(const auto& component:relative) {
+        if(component.empty()||component=="."||component=="..") return false;
+    }
+    return true;
+}
+
+enum class TexturePathState { Safe, Missing, Rejected };
+
+TexturePathState inspect_texture_path(const fs::path& root,const std::string& uri) {
+    std::string decoded;
+    if(!decode_texture_uri(uri,decoded)) return TexturePathState::Rejected;
+    const fs::path relative(decoded);
+    const fs::path lexical=(root/relative).lexically_normal();
+    if(!within(lexical,root)) return TexturePathState::Rejected;
+
+    fs::path current=root;
+    std::error_code ec;
+    for(const auto& component:relative) {
+        current/=component;
+        const auto status=fs::symlink_status(current,ec);
+        if(ec) {
+            if(ec==std::errc::no_such_file_or_directory) return TexturePathState::Missing;
+            return TexturePathState::Rejected;
+        }
+        if(fs::is_symlink(status)) return TexturePathState::Rejected;
+    }
+
+    const fs::path canonical=fs::canonical(lexical,ec);
+    if(ec) {
+        return ec==std::errc::no_such_file_or_directory
+            ? TexturePathState::Missing : TexturePathState::Rejected;
+    }
+    if(!within(canonical,root)) return TexturePathState::Rejected;
+    const auto status=fs::symlink_status(canonical,ec);
+    if(ec) return TexturePathState::Missing;
+    if(fs::is_symlink(status)||!fs::is_regular_file(status))
+        return TexturePathState::Rejected;
+    return TexturePathState::Safe;
+}
+
+const cgltf_image* texture_image(const cgltf_texture& texture) {
+    if(texture.image) return texture.image;
+    if(texture.has_basisu&&texture.basisu_image) return texture.basisu_image;
+    if(texture.has_webp&&texture.webp_image) return texture.webp_image;
+    return nullptr;
+}
+
+bool write_material_number(std::ostream& output,cgltf_float value,std::string& error) {
+    if(!std::isfinite(static_cast<double>(value))) {
+        error="Material manifest encountered a non-finite value";
+        return false;
+    }
+    output<<value;
+    return static_cast<bool>(output);
+}
+
+bool write_texture_view(std::ostream& output,const char* key,
+                        const cgltf_texture_view& view,const fs::path& root,
+                        std::string& error) {
+    output<<"      \""<<key<<"\": ";
+    if(view.texture==nullptr) {
+        output<<"null";
+        return true;
+    }
+
+    const cgltf_texture& texture=*view.texture;
+    const cgltf_image* image=texture_image(texture);
+    if(image==nullptr) {
+        output<<"null";
+        return true;
+    }
+
+    output<<"{";
+    output<<"\"texture_name\":";
+    if(texture.name) output<<"\""<<json_escape(texture.name)<<"\"";
+    else output<<"null";
+    output<<",\"image_name\":";
+    if(image->name) output<<"\""<<json_escape(image->name)<<"\"";
+    else output<<"null";
+
+    std::string mime=image->mime_type?image->mime_type:"";
+    output<<",\"source\":";
+    if(image->uri&&std::string(image->uri).rfind("data:",0)==0) {
+        output<<"\"embedded_data_uri\",\"uri\":null";
+        if(mime.empty()) {
+            const std::string uri=image->uri;
+            const auto semicolon=uri.find(';');
+            const auto comma=uri.find(',');
+            if(semicolon!=std::string::npos&&comma!=std::string::npos&&semicolon<comma)
+                mime=uri.substr(5,semicolon-5);
+        }
+    } else if(image->buffer_view&&(!image->uri||image->uri[0]=='\0')) {
+        output<<"\"embedded_buffer_view\",\"uri\":null";
+    } else if(image->uri) {
+        const std::string uri=image->uri;
+        const auto state=inspect_texture_path(root,uri);
+        if(state==TexturePathState::Safe) output<<"\"external_local\"";
+        else if(state==TexturePathState::Missing) output<<"\"external_missing\"";
+        else output<<"\"rejected_path\"";
+        if(state==TexturePathState::Rejected) output<<",\"uri\":null";
+        else output<<",\"uri\":\""<<json_escape(uri)<<"\"";
+    } else {
+        output<<"\"unresolved\",\"uri\":null";
+    }
+
+    output<<",\"mime_type\":";
+    if(!mime.empty()) output<<"\""<<json_escape(mime)<<"\"";
+    else output<<"null";
+    output<<",\"texcoord\":"<<view.texcoord<<",\"scale\":";
+    if(!write_material_number(output,view.scale,error)) return false;
+    output<<",\"transform\":";
+    if(view.has_transform) {
+        output<<"{\"offset\":[";
+        if(!write_material_number(output,view.transform.offset[0],error)) return false;
+        output<<",";
+        if(!write_material_number(output,view.transform.offset[1],error)) return false;
+        output<<"],\"rotation\":";
+        if(!write_material_number(output,view.transform.rotation,error)) return false;
+        output<<",\"scale\":[";
+        if(!write_material_number(output,view.transform.scale[0],error)) return false;
+        output<<",";
+        if(!write_material_number(output,view.transform.scale[1],error)) return false;
+        output<<"]";
+        if(view.transform.has_texcoord)
+            output<<",\"texcoord\":"<<view.transform.texcoord;
+        output<<"}";
+    } else {
+        output<<"null";
+    }
+    output<<",\"sampler\":";
+    if(texture.sampler) {
+        output<<"{\"mag_filter\":"<<static_cast<int>(texture.sampler->mag_filter)
+              <<",\"min_filter\":"<<static_cast<int>(texture.sampler->min_filter)
+              <<",\"wrap_s\":"<<static_cast<int>(texture.sampler->wrap_s)
+              <<",\"wrap_t\":"<<static_cast<int>(texture.sampler->wrap_t)<<"}";
+    } else {
+        output<<"null";
+    }
+    output<<"}";
+    return static_cast<bool>(output);
+}
+
+bool write_material_manifest(const fs::path& model_file,const fs::path& output_file,
+                             std::string& error) {
+    FileContext context;
+    std::error_code ec;
+    context.source=fs::canonical(model_file,ec);
+    if(ec) {
+        error="Cannot resolve model file for material manifest";
+        return false;
+    }
+    context.root=context.source.parent_path();
+
+    cgltf_options options{};
+    options.file.read=safe_read;
+    options.file.release=safe_release;
+    options.file.user_data=&context;
+    options.json_token_count=kMaxTokens;
+
+    cgltf_data* raw=nullptr;
+    const auto parsed=cgltf_parse_file(&options,context.source.string().c_str(),&raw);
+    std::unique_ptr<cgltf_data,DataDeleter> data(raw);
+    if(parsed!=cgltf_result_success||!data) {
+        error=context.error.empty()?"Could not parse model materials":context.error;
+        return false;
+    }
+    const auto loaded=cgltf_load_buffers(&options,data.get(),context.source.string().c_str());
+    if(loaded!=cgltf_result_success) {
+        error=context.error.empty()?"Could not load model buffers for material manifest":context.error;
+        return false;
+    }
+    if(cgltf_validate(data.get())!=cgltf_result_success) {
+        error="Model failed glTF validation while writing material manifest";
+        return false;
+    }
+
+    const fs::path temporary(output_file.string()+".tmp");
+    std::ofstream output(temporary,std::ios::binary|std::ios::trunc);
+    if(!output) {
+        error="Cannot open temporary material manifest";
+        return false;
+    }
+    output.imbue(std::locale::classic());
+    output<<std::setprecision(9);
+    output<<"{\n  \"schema_version\": 1,\n  \"source_format\":\""
+          <<(data->file_type==cgltf_file_type_glb?"glb":"gltf")
+          <<"\",\n  \"source_file\":\""<<json_escape(context.source.filename().generic_string())
+          <<"\",\n  \"materials\": [";
+
+    for(cgltf_size index=0;index<data->materials_count;++index) {
+        const cgltf_material& material=data->materials[index];
+        if(index) output<<",";
+        output<<"\n    {\n      \"index\": "<<index
+              <<",\n      \"name\":\""<<json_escape(mat_name(&material,index))<<"\"";
+
+        const auto& pbr=material.pbr_metallic_roughness;
+        const cgltf_float default_color[4]={1.0F,1.0F,1.0F,1.0F};
+        const cgltf_float* base_color=material.has_pbr_metallic_roughness
+            ? pbr.base_color_factor : default_color;
+        const cgltf_float metallic=material.has_pbr_metallic_roughness?pbr.metallic_factor:1.0F;
+        const cgltf_float roughness=material.has_pbr_metallic_roughness?pbr.roughness_factor:1.0F;
+
+        output<<",\n      \"workflow\":\""
+              <<(material.unlit?"unlit":
+                 material.has_pbr_specular_glossiness?"specular_glossiness":
+                 material.has_pbr_metallic_roughness?"metallic_roughness":"default")<<"\"";
+        output<<",\n      \"base_color_factor\":[";
+        for(std::size_t channel=0;channel<4;++channel) {
+            if(channel) output<<",";
+            if(!write_material_number(output,base_color[channel],error)) {
+                output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+            }
+        }
+        output<<"],\n      \"metallic_factor\":";
+        if(!write_material_number(output,metallic,error)) {
+            output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+        }
+        output<<",\n      \"roughness_factor\":";
+        if(!write_material_number(output,roughness,error)) {
+            output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+        }
+        output<<",\n      \"emissive_factor\":[";
+        for(std::size_t channel=0;channel<3;++channel) {
+            if(channel) output<<",";
+            if(!write_material_number(output,material.emissive_factor[channel],error)) {
+                output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+            }
+        }
+        output<<"],\n      \"alpha_mode\":\""
+              <<(material.alpha_mode==cgltf_alpha_mode_mask?"MASK":
+                 material.alpha_mode==cgltf_alpha_mode_blend?"BLEND":"OPAQUE")<<"\""
+              <<",\n      \"alpha_cutoff\":";
+        if(!write_material_number(output,material.alpha_cutoff,error)) {
+            output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+        }
+        output<<",\n      \"double_sided\":"<<(material.double_sided?"true":"false")
+              <<",\n      \"unlit\":"<<(material.unlit?"true":"false")
+              <<",\n      \"textures\":{\n";
+
+        bool ok=true;
+        if(material.has_pbr_metallic_roughness) {
+            ok=write_texture_view(output,"base_color",pbr.base_color_texture,context.root,error);
+            output<<",\n";
+            if(ok) ok=write_texture_view(output,"metallic_roughness",pbr.metallic_roughness_texture,context.root,error);
+        } else {
+            output<<"      \"base_color\":null,\n      \"metallic_roughness\":null";
+        }
+        output<<",\n";
+        if(ok) ok=write_texture_view(output,"normal",material.normal_texture,context.root,error);
+        output<<",\n";
+        if(ok) ok=write_texture_view(output,"occlusion",material.occlusion_texture,context.root,error);
+        output<<",\n";
+        if(ok) ok=write_texture_view(output,"emissive",material.emissive_texture,context.root,error);
+        if(material.has_pbr_specular_glossiness) {
+            output<<",\n";
+            if(ok) ok=write_texture_view(output,"diffuse",material.pbr_specular_glossiness.diffuse_texture,context.root,error);
+            output<<",\n";
+            if(ok) ok=write_texture_view(output,"specular_glossiness",material.pbr_specular_glossiness.specular_glossiness_texture,context.root,error);
+        }
+        output<<"\n      }\n    }";
+        if(!ok) {
+            output.close();std::error_code ignored;fs::remove(temporary,ignored);return false;
+        }
+    }
+    output<<"\n  ]\n}\n";
+    output.flush();
+    if(!output) {
+        output.close();std::error_code ignored;fs::remove(temporary,ignored);
+        error="Failed while writing material manifest";
+        return false;
+    }
+    output.close();
+    if(!output) {
+        std::error_code ignored;fs::remove(temporary,ignored);
+        error="Could not close material manifest";
+        return false;
+    }
+    if(!install_output(temporary,output_file,error)) {
+        std::error_code ignored;fs::remove(temporary,ignored);
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 ExportStatus export_source_files(const fs::path& model_file,const fs::path& output_directory,
@@ -461,8 +803,10 @@ ExportStatus export_source_files(const fs::path& model_file,const fs::path& outp
         ec.clear();fs::create_directories(output_directory,ec);
         if(ec||!fs::is_directory(output_directory)){error="Cannot create output directory";return ExportStatus::IoError;}
         const fs::path smd=output_directory/(model_name+".smd"),qc=output_directory/(model_name+".qc");
+        const fs::path manifest=output_directory/"materials.json";
         const fs::path smd_tmp(smd.string()+".tmp"),qc_tmp(qc.string()+".tmp");
-        for(const auto& p:{smd,qc,smd_tmp,qc_tmp}){
+        const fs::path manifest_tmp(manifest.string()+".tmp");
+        for(const auto& p:{smd,qc,manifest,smd_tmp,qc_tmp,manifest_tmp}){
             const auto st=fs::symlink_status(p,ec);
             if(!ec&&fs::is_symlink(st)){error="Output path is a symlink: "+p.string();return ExportStatus::IoError;}
             ec.clear();
@@ -475,8 +819,15 @@ ExportStatus export_source_files(const fs::path& model_file,const fs::path& outp
             return ExportStatus::UnsupportedModel;
         }
         if(!write_qc(qc_tmp,model_name,error)){fs::remove(smd_tmp,ec);return ExportStatus::IoError;}
+        if(!write_material_manifest(model_file,manifest_tmp,error)){
+            fs::remove(smd_tmp,ec);
+            fs::remove(qc_tmp,ec);
+            fs::remove(manifest_tmp,ec);
+            return ExportStatus::IoError;
+        }
         if(!install_output(smd_tmp,smd,error)){fs::remove(smd_tmp,ec);fs::remove(qc_tmp,ec);return ExportStatus::IoError;}
-        if(!install_output(qc_tmp,qc,error)){fs::remove(qc_tmp,ec);fs::remove(smd,ec);return ExportStatus::IoError;}
+        if(!install_output(qc_tmp,qc,error)){fs::remove(qc_tmp,ec);fs::remove(smd,ec);fs::remove(manifest_tmp,ec);return ExportStatus::IoError;}
+        if(!install_output(manifest_tmp,manifest,error)){fs::remove(manifest_tmp,ec);fs::remove(smd,ec);fs::remove(qc,ec);return ExportStatus::IoError;}
         return ExportStatus::Success;
     }catch(const fs::filesystem_error& e){error=e.what();return ExportStatus::IoError;}
      catch(const std::exception& e){error=e.what();return ExportStatus::IoError;}
