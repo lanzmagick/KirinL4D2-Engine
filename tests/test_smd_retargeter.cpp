@@ -49,6 +49,40 @@ int main(){
   std::cerr<<"Second transformed vertex not found in output SMD\n"<<text;return 8;
  }
  if(!fs::exists(output/"retargeted_model.qc"))return 9;
+ if(fs::exists(output/"retargeted_model.smd.tmp")||
+    fs::exists(output/"retargeted_model.qc.tmp"))return 13;
+
+ const fs::path overwrite_output=root;
+ const auto overwrite_status=kirin::source::retarget_smd_file(
+   source,target,mapping,overwrite_output,"source",error);
+ if(overwrite_status!=kirin::source::RetargetStatus::IoError)return 14;
+
+ const fs::path multi_source=root/"multi_source.smd";
+ const std::string multi_source_text=
+  "version 1\nnodes\n0 \"root_joint\" -1\n1 \"spine\" 0\nend\n"
+  "skeleton\ntime 0\n0 0 0 0 0 0 0\n1 0 0 0 0 0 0\nend\n"
+  "triangles\nbody\n"
+  "0 0 0 0 0 0 1 0 0 2 0 0.5 1 0.5\n"
+  "0 1 0 0 0 0 1 1 0 2 0 0.5 1 0.5\n"
+  "0 0 0 1 0 0 1 0 1 2 0 0.5 1 0.5\nend\n";
+ if(!write_text(multi_source,multi_source_text))return 15;
+ const fs::path multi_map=root/"multi-map.txt";
+ if(!write_text(multi_map,"root_joint=pelvis\nspine=pelvis\n"))return 16;
+ const fs::path multi_output=root/"multi-output";
+ const auto multi_status=kirin::source::retarget_smd_file(
+   multi_source,target,multi_map,multi_output,"merged_weights",error);
+ if(multi_status!=kirin::source::RetargetStatus::Success){
+  std::cerr<<"Many-to-one mapping failed: "<<error<<'\\n';return 17;
+ }
+ const fs::path multi_smd=multi_output/"merged_weights.smd";
+ const auto multi_report=kirin::source::validate_smd_file(multi_smd,true);
+ if(!multi_report.valid||multi_report.triangle_count!=1||multi_report.bone_count!=2)return 18;
+ std::ifstream multi_in(multi_smd,std::ios::binary);
+ const std::string multi_text((std::istreambuf_iterator<char>(multi_in)),std::istreambuf_iterator<char>());
+ if(multi_text.find(" 1 1.000000")==std::string::npos)return 19;
+ if(fs::exists(multi_output/"merged_weights.smd.tmp")||
+    fs::exists(multi_output/"merged_weights.qc.tmp"))return 20;
+
  const fs::path bad=root/"bad-map.txt";
  if(!write_text(bad,"# no rows\n"))return 10;
  const auto bad_status=kirin::source::retarget_smd_file(source,target,bad,root/"bad","bad_model",error);

@@ -80,3 +80,12 @@ hasil dianggap playable.
 - [x] Expose retarget through CLI and C API with identity/offset regression tests.
 - [ ] Validate against a real L4D2 survivor reference rig with a reviewed bone map.
 - [ ] Verify retargeted model using the actual target L4D2 Source compiler and in-game loader.
+
+
+## Status v0.4.1 - retarget staging and weight merge hardening
+- [x] Cleanup staged SMD/QC files on every return path.
+- [x] Canonicalize output directory before comparing against input paths.
+- [x] Reject staging-path collisions with source, target rig and mapping input.
+- [x] Regression for many-to-one bone mapping and merged normalized weights.
+- [x] Regression for no leftover temporary files after successful retarget.
+- [ ] Validate retargeted model against a real L4D2 survivor rig and in-game.

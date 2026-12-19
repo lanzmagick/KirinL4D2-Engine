@@ -4,7 +4,7 @@ Enjin native C++ untuk KirinL4D2-Studio (Android). Matlamatnya ialah menyediakan
 pipeline model karakter Left 4 Dead 2 secara offline dan menghasilkan ZIP untuk
 alat ZIP→VPK milik pengguna.
 
-## Status v0.3.4 - Source export and SMD validation
+## Status v0.4.1 - Source export and SMD validation
 
 Sudah tersedia:
 - C++17 / CMake static library dan shared library libkirin_l4d2_engine.so.
@@ -68,3 +68,5 @@ is validated again. Multiple source bones can map to one target bone; weights
 are merged and renormalized. The Engine does not include Valve survivor assets or
 assume a built-in bone map. A real L4D2 reference rig and in-game tests are still
 required before calling a result playable.
+
+Retarget regression also checks that staged files are cleaned and that many-to-one mappings merge weights correctly.

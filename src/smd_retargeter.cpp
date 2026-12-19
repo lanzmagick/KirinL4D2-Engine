@@ -175,6 +175,20 @@ bool write_qc(const fs::path& staging_path,const std::string& name,std::string& 
  if(!out){std::error_code ignored;fs::remove(staging_path,ignored);error="Retarget QC close failed";return false;}
  return true;
 }
+class StagingFileCleanup {
+public:
+ explicit StagingFileCleanup(std::vector<fs::path> paths)
+     : paths_(std::move(paths)) {}
+ StagingFileCleanup(const StagingFileCleanup&)=delete;
+ StagingFileCleanup& operator=(const StagingFileCleanup&)=delete;
+ ~StagingFileCleanup() noexcept {
+  std::error_code ignored;
+  for(const auto& path:paths_)fs::remove(path,ignored);
+ }
+private:
+ std::vector<fs::path> paths_;
+};
+
 bool install(const fs::path& tmp,const fs::path& dest,std::string& error){
  std::error_code ec;const auto st=fs::symlink_status(dest,ec);
  if(!ec&&fs::is_symlink(st)){error="Output path is a symlink";return false;}
@@ -209,23 +223,29 @@ RetargetStatus retarget_smd_file(const fs::path& source_path,const fs::path& tar
   if(!ec&&fs::is_symlink(dir_status)){error="Output directory cannot be a symlink";return RetargetStatus::IoError;}
   ec.clear();fs::create_directories(output_directory,ec);
   if(ec||!fs::is_directory(output_directory)){error="Cannot create output directory";return RetargetStatus::IoError;}
+  const fs::path output_root=fs::canonical(output_directory,ec);
+  if(ec||!fs::is_directory(output_root)){error="Cannot resolve retarget output directory";return RetargetStatus::IoError;}
   const fs::path src_real=fs::canonical(source_path,ec);if(ec){error="Cannot resolve source file";return RetargetStatus::IoError;}
   const fs::path dst_real=fs::canonical(target_path,ec);if(ec){error="Cannot resolve target rig";return RetargetStatus::IoError;}
   const fs::path map_real=fs::canonical(mapping_path,ec);if(ec){error="Cannot resolve mapping file";return RetargetStatus::IoError;}
-  const fs::path smd=output_directory/(model_name+".smd"),qc=output_directory/(model_name+".qc");
+  const fs::path smd=output_root/(model_name+".smd"),qc=output_root/(model_name+".qc");
   const fs::path smd_tmp(smd.string()+".tmp"),qc_tmp(qc.string()+".tmp");
-  const fs::path final_smd=fs::absolute(smd).lexically_normal(),final_qc=fs::absolute(qc).lexically_normal();
-  if(final_smd==src_real||final_smd==dst_real||final_smd==map_real||
-     final_qc==src_real||final_qc==dst_real||final_qc==map_real){
-   error="Output cannot overwrite source, target rig or mapping input";return RetargetStatus::IoError;
+  const std::array<fs::path,4> output_paths={smd,qc,smd_tmp,qc_tmp};
+  for(const auto& output_path:output_paths){
+   const fs::path normalized=fs::absolute(output_path).lexically_normal();
+   if(normalized==src_real||normalized==dst_real||normalized==map_real){
+    error="Output or staging path cannot overwrite source, target rig or mapping input";
+    return RetargetStatus::IoError;
+   }
   }
-  for(const auto& p:{smd,qc,smd_tmp,qc_tmp}){
+  for(const auto& p:output_paths){
    const auto st=fs::symlink_status(p,ec);
    if(!ec&&fs::is_symlink(st)){error="Output path cannot be a symlink";return RetargetStatus::IoError;}
    ec.clear();
   }
   std::ifstream in(source_path,std::ios::binary);if(!in){error="Cannot reopen source SMD";return RetargetStatus::IoError;}
   if(!seek_triangles(in,source.bones.size(),error))return RetargetStatus::InvalidInput;
+  StagingFileCleanup staging_cleanup({smd_tmp,qc_tmp});
   std::ofstream out(smd_tmp,std::ios::binary|std::ios::trunc);if(!out){error="Cannot open temporary retarget SMD";return RetargetStatus::IoError;}
   out.imbue(std::locale::classic());out<<std::fixed<<std::setprecision(6);
   out<<"version 1\nnodes\n";
