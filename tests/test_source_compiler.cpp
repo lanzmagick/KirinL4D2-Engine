@@ -14,7 +14,7 @@ bool write_text(const fs::path& p,const std::string& value){
  out.write(value.data(),static_cast<std::streamsize>(value.size()));return !!out;
 }
 int main(){
- const fs::path root=fs::temp_directory_path()/"kirin_source_compiler_test";
+ const fs::path root=fs::temp_directory_path()/"kirin source compiler test";
  std::error_code ec;fs::remove_all(root,ec);fs::create_directories(root/"game",ec);if(ec)return 1;
  if(!write_text(root/"game"/"gameinfo.txt","GameInfo {}\n"))return 2;
  const fs::path compiler=KIRIN_FAKE_STUDIOMDL;

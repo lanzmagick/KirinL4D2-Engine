@@ -110,6 +110,7 @@ bool resolve_model_output(const fs::path& qc,const fs::path& game,
  }
  mdl=(game/relative).lexically_normal();
  if(!inside(mdl,game)||mdl==game){error="QC model output escapes game directory";return false;}
+ if(!no_symlinks(game,mdl.parent_path(),error))return false;
  std::error_code ec;fs::create_directories(mdl.parent_path(),ec);
  if(ec){error="Cannot create model output directory: "+ec.message();return false;}
  const fs::path canonical_parent=fs::canonical(mdl.parent_path(),ec);
@@ -172,16 +173,24 @@ bool run_process(const fs::path& exe,const fs::path& game,const fs::path& qc,
  HANDLE output=CreateFileW(log.c_str(),GENERIC_WRITE,FILE_SHARE_READ,&security,
   CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
  if(output==INVALID_HANDLE_VALUE){error="Cannot create compiler log; Windows error "+std::to_string(GetLastError());return false;}
+ HANDLE input=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&security,
+  OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+ if(input==INVALID_HANDLE_VALUE){
+  error="Cannot open NUL input handle; Windows error "+std::to_string(GetLastError());
+  CloseHandle(output);
+  return false;
+ }
  const std::wstring exe_arg=exe.wstring(),game_arg=game.wstring(),qc_arg=qc.wstring();
  const std::wstring command=quote_arg(exe_arg)+L" -game "+quote_arg(game_arg)+L" "+quote_arg(qc_arg);
  std::vector<wchar_t> command_line(command.begin(),command.end());command_line.push_back(L'\0');
  STARTUPINFOW startup{};startup.cb=sizeof(startup);startup.dwFlags=STARTF_USESTDHANDLES|STARTF_USESHOWWINDOW;
- startup.wShowWindow=SW_HIDE;startup.hStdInput=GetStdHandle(STD_INPUT_HANDLE);
+ startup.wShowWindow=SW_HIDE;startup.hStdInput=input;
  startup.hStdOutput=output;startup.hStdError=output;
  PROCESS_INFORMATION process{};
  const BOOL created=CreateProcessW(exe.c_str(),command_line.data(),nullptr,nullptr,TRUE,
   CREATE_NO_WINDOW,nullptr,game.c_str(),&startup,&process);
  CloseHandle(output);
+ CloseHandle(input);
  if(!created){error="CreateProcessW failed; Windows error "+std::to_string(GetLastError());return false;}
  const DWORD wait=WaitForSingleObject(process.hProcess,timeout);
  if(wait==WAIT_TIMEOUT){timed_out=true;TerminateProcess(process.hProcess,124);WaitForSingleObject(process.hProcess,INFINITE);exit_code=124;}
