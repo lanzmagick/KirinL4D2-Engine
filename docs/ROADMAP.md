@@ -102,3 +102,16 @@ hasil dianggap playable.
 - [x] Parse manifest JSON and check PBR/texture fields in CI.
 - [ ] Convert source images to VTF using a user-provided compatible texture compiler.
 - [ ] Generate and validate matching VMT files and test them in L4D2.
+
+
+## Status v0.6.0 - external Source compiler integration
+- [x] Windows/Linux process launcher for a user-supplied studiomdl executable.
+- [x] Direct argument passing without shell command expansion.
+- [x] Validate QC model path and keep generated outputs below game/models.
+- [x] Capture compiler stdout/stderr, propagate exit code and enforce timeout.
+- [x] Verify non-empty MDL, VVD and at least one supported VTX companion.
+- [x] Fake compiler tests for success, failure, timeout and missing outputs.
+- [x] Expose compiler invocation through C API and CLI.
+- [x] Add Windows CI build/test job.
+- [ ] Run with a real L4D2 studiomdl and real model source files.
+- [ ] Load compiled model in L4D2 and verify material, skeleton and playability.

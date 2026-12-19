@@ -71,3 +71,18 @@ assume a built-in bone map. A real L4D2 reference rig and in-game tests are stil
 required before calling a result playable.
 
 Retarget regression also checks that staged files are cleaned and that many-to-one mappings merge weights correctly.
+
+
+## External Source compiler
+
+The Engine can invoke a user-supplied studiomdl executable:
+
+    ./build/kirin_studiomdl /path/to/studiomdl /path/to/left4dead2 \
+      ./export/my_character.qc ./logs/my_character.log
+
+The command passes -game, the game directory and the QC file directly to the
+process API; it does not invoke a command shell. The QC model path must remain
+below models/ inside the game directory. The launcher captures stdout/stderr,
+enforces a bounded timeout and only reports success when non-empty MDL, VVD
+and one VTX companion are present. CI uses a fake compiler; a real L4D2 compiler
+and in-game validation are still required.

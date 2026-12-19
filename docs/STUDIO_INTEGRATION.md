@@ -55,3 +55,10 @@ steps are completed.
 
 The material manifest does not convert images to VTF or produce final VMT files.
 Those remain on the Engine roadmap and must be tested with compatible tools.
+
+
+The native API includes kirin_compile_source_model() for a user-supplied
+studiomdl executable, game directory, QC file and compile log path. It does not
+invoke a shell, captures process output and checks compiled MDL/VVD/VTX files.
+Fake compiler tests validate process orchestration only, not compatibility with
+the real L4D2 compiler.

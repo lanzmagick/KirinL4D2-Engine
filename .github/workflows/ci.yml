@@ -99,3 +99,15 @@ jobs:
 
       - name: Validate generated SMD output
         run: ./build/kirin_validate_smd export/ci_fixture.smd
+
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DKIRIN_BUILD_SHARED=ON -DKIRIN_BUILD_CLI=ON -DKIRIN_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure

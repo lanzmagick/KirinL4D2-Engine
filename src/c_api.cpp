@@ -4,6 +4,7 @@
 #include "kirin/model_inspector.hpp"
 #include "kirin/smd_validator.hpp"
 #include "kirin/smd_retargeter.hpp"
+#include "kirin/source_compiler.hpp"
 #include "kirin/zip.hpp"
 #include <algorithm>
 #include <exception>
@@ -210,6 +211,38 @@ kirin_status kirin_retarget_source_smd(
         return KIRIN_STATUS_INTERNAL_ERROR;
     } catch(...) {
         write_message(error,error_capacity,"Unknown SMD retargeting error");
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    }
+}
+
+
+kirin_status kirin_compile_source_model(
+    const char* compiler,const char* game_directory,const char* qc_file,const char* log_file,
+    unsigned int timeout_ms,int* exit_code,char* error,size_t error_capacity) {
+    if(exit_code)*exit_code=-1;
+    if(error&&error_capacity)error[0]='\0';
+    if(!compiler||!compiler[0]||!game_directory||!game_directory[0]||
+       !qc_file||!qc_file[0]||!log_file||!log_file[0]||!exit_code) {
+        write_message(error,error_capacity,"Compiler, game directory, QC, log and exit-code output are required");
+        return KIRIN_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        const auto report=kirin::source::compile_with_studiomdl(
+            fs::path(compiler),fs::path(game_directory),fs::path(qc_file),
+            fs::path(log_file),timeout_ms);
+        *exit_code=report.exit_code;
+        if(report.success)return KIRIN_STATUS_OK;
+        write_message(error,error_capacity,report.message+
+            (report.log_file.empty()?std::string():"; log: "+report.log_file.string()));
+        if(report.status==kirin::source::CompileStatus::IoError||
+           report.status==kirin::source::CompileStatus::LaunchError)return KIRIN_STATUS_IO_ERROR;
+        if(report.status==kirin::source::CompileStatus::InvalidInput)return KIRIN_STATUS_INVALID_ARGUMENT;
+        return KIRIN_STATUS_VALIDATION_FAILED;
+    } catch(const std::exception& exception) {
+        write_message(error,error_capacity,exception.what());
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    } catch(...) {
+        write_message(error,error_capacity,"Unknown Source compiler invocation error");
         return KIRIN_STATUS_INTERNAL_ERROR;
     }
 }

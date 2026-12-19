@@ -29,6 +29,7 @@ KIRIN_API kirin_status kirin_inspect_model_json(const char*,char*,size_t,size_t*
 KIRIN_API kirin_status kirin_export_model_source(const char*,const char*,const char*,char*,size_t);
 KIRIN_API kirin_status kirin_validate_smd(const char*,char*,size_t);
 KIRIN_API kirin_status kirin_retarget_source_smd(const char*,const char*,const char*,const char*,const char*,char*,size_t);
+KIRIN_API kirin_status kirin_compile_source_model(const char*,const char*,const char*,const char*,unsigned int,int*,char*,size_t);
 KIRIN_API kirin_status kirin_build_addon_zip(const char*,const char*,char*,size_t);
 #ifdef __cplusplus
 }
