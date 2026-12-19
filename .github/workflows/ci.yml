@@ -50,7 +50,7 @@ jobs:
               "skins":[{"joints":[1]}],
               "images":[{"uri":"textures/body.png"},{"uri":"../outside.png"}],
               "textures":[{"source":0},{"source":1}],
-              "materials":[{"name":"body","alphaMode":"MASK","alphaCutoff":0.42,"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[0.8,0.7,0.6,1.0],"metallicFactor":0.2,"roughnessFactor":0.7,"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}],
+              "materials":[{"name":"body","alphaMode":"MASK","alphaCutoff":0.42,"doubleSided":True,"pbrMetallicRoughness":{"baseColorFactor":[0.8,0.7,0.6,1.0],"metallicFactor":0.2,"roughnessFactor":0.7,"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}],
               "buffers":[{"byteLength":len(b)}],
               "bufferViews":[
                   {"buffer":0,"byteOffset":0,"byteLength":36},

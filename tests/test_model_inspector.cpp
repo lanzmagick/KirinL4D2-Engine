@@ -99,9 +99,9 @@ int main(){
     const auto a=kirin::model::inspect(gltf);
     if(!a.valid()||a.format!="gltf") {
         std::cerr<<"Initial glTF inspection failed; format="<<a.format
-                 <<" issue_count="<<a.issues.size()<<'\\n';
+                 <<" issue_count="<<a.issues.size()<<'\n';
         for(const auto& item:a.issues)
-            std::cerr<<item.code<<": "<<item.message<<'\\n';
+            std::cerr<<item.code<<": "<<item.message<<'\n';
         return fail_test(2);
     }
     if(a.mesh_count!=1||a.primitive_count!=1||a.vertex_count!=3||a.index_count!=3||
