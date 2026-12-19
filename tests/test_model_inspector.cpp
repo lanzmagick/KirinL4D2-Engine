@@ -161,6 +161,18 @@ int main(){
     if(!text_file(forward_parent_smd,forward_parent_content))return 31;
     const auto forward_report=kirin::source::validate_smd_file(forward_parent_smd);
     if(!forward_report.valid||forward_report.bone_count!=2)return 32;
+    const fs::path skeleton_only_smd=root/"skeleton_only.smd";
+    const std::string skeleton_only_content=
+        "version 1\nnodes\n0 \"root\" -1\n1 \"pelvis\" 0\nend\n"
+        "skeleton\ntime 0\n0 0 0 0 0 0 0\n1 0 0 10 0 0 0\nend\n"
+        "triangles\nend\n";
+    if(!text_file(skeleton_only_smd,skeleton_only_content))return 35;
+    const auto skeleton_only=kirin::source::validate_smd_file(skeleton_only_smd,false);
+    if(!skeleton_only.valid||skeleton_only.triangle_count!=0||
+       skeleton_only.bones.size()!=2||skeleton_only.bones[1].name!="pelvis"||
+       skeleton_only.bones[1].translation[2]!=10.0)return 36;
+    if(kirin::source::validate_smd_file(skeleton_only_smd,true).valid)return 37;
+
     const fs::path cyclic_smd=root/"cyclic.smd";
     if(!text_file(cyclic_smd,"version 1\nnodes\n0 \"a\" 1\n1 \"b\" 0\nend\n"))return 33;
     if(kirin::source::validate_smd_file(cyclic_smd).valid)return 34;

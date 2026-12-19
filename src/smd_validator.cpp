@@ -38,7 +38,7 @@ bool next_non_empty(std::ifstream& input, std::string& line, std::string& error)
     }
     return false;
 }
-bool parse_node(const std::string& line, std::size_t expected, int& parent,
+bool parse_node(const std::string& line, std::size_t expected, SmdBone& bone,
                 std::string& error) {
     std::istringstream row(line);
     row.imbue(std::locale::classic());
@@ -59,13 +59,15 @@ bool parse_node(const std::string& line, std::size_t expected, int& parent,
         error = "Invalid negative SMD parent ID";
         return false;
     }
-    parent = parent_id;
+    bone.id = id;
+    bone.parent = parent_id;
+    bone.name = std::move(name);
     return true;
 }
-bool validate_parents(const std::vector<int>& parents, std::string& error) {
-    const auto count = parents.size();
+bool validate_parents(const std::vector<SmdBone>& bones, std::string& error) {
+    const auto count = bones.size();
     for (std::size_t id = 0; id < count; ++id) {
-        const int parent = parents[id];
+        const int parent = bones[id].parent;
         if (parent < -1 || parent >= static_cast<int>(count) ||
             parent == static_cast<int>(id)) {
             error = "SMD bone references an invalid parent ID";
@@ -80,7 +82,7 @@ bool validate_parents(const std::vector<int>& parents, std::string& error) {
             return false;
         }
         state[id] = 1;
-        const int parent = parents[id];
+        const int parent = bones[id].parent;
         if (parent >= 0 && !self(self, static_cast<std::size_t>(parent))) return false;
         state[id] = 2;
         return true;
@@ -90,7 +92,8 @@ bool validate_parents(const std::vector<int>& parents, std::string& error) {
     }
     return true;
 }
-bool parse_pose(const std::string& line, std::size_t expected, std::string& error) {
+bool parse_pose(const std::string& line, std::size_t expected, SmdBone& bone,
+                std::string& error) {
     std::istringstream row(line);
     row.imbue(std::locale::classic());
     std::size_t id = 0;
@@ -111,6 +114,8 @@ bool parse_pose(const std::string& line, std::size_t expected, std::string& erro
         error = "Unexpected fields in SMD skeleton pose record";
         return false;
     }
+    bone.translation = {values[0], values[1], values[2]};
+    bone.rotation = {values[3], values[4], values[5]};
     return true;
 }
 bool parse_vertex(const std::string& line, std::size_t bones, std::string& error) {
@@ -160,7 +165,7 @@ bool parse_vertex(const std::string& line, std::size_t bones, std::string& error
 }
 }
 
-SmdValidationReport validate_smd_file(const fs::path& path) {
+SmdValidationReport validate_smd_file(const fs::path& path, bool require_triangles) {
     SmdValidationReport report;
     try {
         std::error_code ec;
@@ -197,7 +202,6 @@ SmdValidationReport validate_smd_file(const fs::path& path) {
             return report;
         }
 
-        std::vector<int> parents;
         while (true) {
             if (!next_non_empty(input, line, error)) {
                 report.message = error;
@@ -208,22 +212,22 @@ SmdValidationReport validate_smd_file(const fs::path& path) {
                 report.message = "SMD exceeds the 128-bone limit";
                 return report;
             }
-            int parent = -1;
-            if (!parse_node(line, parents.size(), parent, error)) {
+            SmdBone bone;
+            if (!parse_node(line, report.bones.size(), bone, error)) {
                 report.message = error;
                 return report;
             }
-            parents.push_back(parent);
+            report.bones.push_back(std::move(bone));
         }
-        if (parents.empty()) {
+        if (report.bones.empty()) {
             report.message = "SMD nodes section contains no bones";
             return report;
         }
-        if (!validate_parents(parents, error)) {
+        if (!validate_parents(report.bones, error)) {
             report.message = error;
             return report;
         }
-        report.bone_count = parents.size();
+        report.bone_count = report.bones.size();
 
         if (!next_non_empty(input, line, error) || line != "skeleton") {
             report.message = error.empty() ? "SMD skeleton section is missing" : error;
@@ -234,7 +238,8 @@ SmdValidationReport validate_smd_file(const fs::path& path) {
             return report;
         }
         for (std::size_t bone = 0; bone < report.bone_count; ++bone) {
-            if (!next_non_empty(input, line, error) || !parse_pose(line, bone, error)) {
+            if (!next_non_empty(input, line, error) ||
+                !parse_pose(line, bone, report.bones[bone], error)) {
                 report.message = error.empty() ? "SMD skeleton pose is incomplete" : error;
                 return report;
             }
@@ -271,7 +276,7 @@ SmdValidationReport validate_smd_file(const fs::path& path) {
                 return report;
             }
         }
-        if (report.triangle_count == 0) {
+        if (require_triangles && report.triangle_count == 0) {
             report.message = "SMD contains no triangle geometry";
             return report;
         }
