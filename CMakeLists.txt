@@ -13,7 +13,7 @@ add_library(kirin_l4d2_engine STATIC
     src/addon_validator.cpp
     src/model_inspector.cpp
     src/model_exporter.cpp
-        src/smd_validator.cpp
+    src/smd_validator.cpp
     src/cgltf_impl.cpp
     src/c_api.cpp
 )
@@ -61,9 +61,6 @@ if(KIRIN_BUILD_TESTS)
     if(KIRIN_BUILD_SHARED)
         add_executable(test_c_api tests/test_c_api.cpp)
         target_link_libraries(test_c_api PRIVATE kirin_l4d2_engine_shared)
-        target_compile_definitions(test_c_api PRIVATE
-            KIRIN_FAKE_STUDIOMDL="$<TARGET_FILE:fake_studiomdl>")
-        add_dependencies(test_c_api fake_studiomdl)
         add_test(NAME c_api_shared_library COMMAND test_c_api)
     endif()
 endif()

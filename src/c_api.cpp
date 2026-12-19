@@ -2,6 +2,7 @@
 #include "kirin/addon_validator.hpp"
 #include "kirin/engine.hpp"
 #include "kirin/model_inspector.hpp"
+#include "kirin/smd_validator.hpp"
 #include "kirin/zip.hpp"
 #include <algorithm>
 #include <exception>
@@ -158,6 +159,27 @@ kirin_status kirin_export_model_source(
         return KIRIN_STATUS_INTERNAL_ERROR;
     } catch(...) {
         write_message(error,error_capacity,"Unknown SMD/QC export error");
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    }
+}
+
+
+kirin_status kirin_validate_smd(const char* smd_file,char* error,size_t error_capacity) {
+    if(error&&error_capacity)error[0]='\0';
+    if(!smd_file||!smd_file[0]) {
+        write_message(error,error_capacity,"SMD file path is required");
+        return KIRIN_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        const auto report=kirin::source::validate_smd_file(fs::path(smd_file));
+        if(report.valid)return KIRIN_STATUS_OK;
+        write_message(error,error_capacity,report.message);
+        return KIRIN_STATUS_VALIDATION_FAILED;
+    } catch(const std::exception& exception) {
+        write_message(error,error_capacity,exception.what());
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    } catch(...) {
+        write_message(error,error_capacity,"Unknown SMD validation error");
         return KIRIN_STATUS_INTERNAL_ERROR;
     }
 }

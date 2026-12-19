@@ -1,4 +1,5 @@
 #include "kirin/model_inspector.hpp"
+#include "kirin/smd_validator.hpp"
 #include "cgltf.h"
 #include <algorithm>
 #include <array>
@@ -467,6 +468,12 @@ ExportStatus export_source_files(const fs::path& model_file,const fs::path& outp
             ec.clear();
         }
         if(!export_smd(model_file,smd_tmp,error)){fs::remove(smd_tmp,ec);return ExportStatus::UnsupportedModel;}
+        const auto smd_report=kirin::source::validate_smd_file(smd_tmp);
+        if(!smd_report.valid) {
+            error="Generated SMD failed structural validation: "+smd_report.message;
+            fs::remove(smd_tmp,ec);
+            return ExportStatus::UnsupportedModel;
+        }
         if(!write_qc(qc_tmp,model_name,error)){fs::remove(smd_tmp,ec);return ExportStatus::IoError;}
         if(!install_output(smd_tmp,smd,error)){fs::remove(smd_tmp,ec);fs::remove(qc_tmp,ec);return ExportStatus::IoError;}
         if(!install_output(qc_tmp,qc,error)){fs::remove(qc_tmp,ec);fs::remove(smd,ec);return ExportStatus::IoError;}

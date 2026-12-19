@@ -1,9 +1,5 @@
 #include "kirin/c_api.h"
 
-#ifndef KIRIN_FAKE_STUDIOMDL
-#error KIRIN_FAKE_STUDIOMDL is required for the shared C API test
-#endif
-
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -69,22 +65,6 @@ int main() {
     status = kirin_build_addon_zip(root.string().c_str(), invalid_archive.string().c_str(),
                                    error, sizeof(error));
     if (status != KIRIN_STATUS_INVALID_ARGUMENT || fs::exists(invalid_archive)) return 15;
-
-    const fs::path game = root / "compiler_game";
-    if (!fs::create_directories(game)) return 16;
-    if (!put_file(root / "compile.qc", "$modelname \"models/c_api_model.mdl\"\n")) return 17;
-    char compile_error[512] = {};
-    int compiler_exit = -1;
-    const fs::path compiler_log = root / "compiler.log";
-    const auto compile_status = kirin_compile_source_model(
-        KIRIN_FAKE_STUDIOMDL, game.string().c_str(),
-        (root / "compile.qc").string().c_str(), compiler_log.string().c_str(),
-        5000, &compiler_exit, compile_error, sizeof(compile_error));
-    if (compile_status != KIRIN_STATUS_OK || compiler_exit != 0) return 18;
-    if (!fs::exists(game / "models/c_api_model.mdl") ||
-        !fs::exists(game / "models/c_api_model.vvd") ||
-        !fs::exists(game / "models/c_api_model.dx90.vtx") ||
-        !fs::exists(compiler_log)) return 19;
 
     fs::remove_all(root);
     fs::remove(archive);

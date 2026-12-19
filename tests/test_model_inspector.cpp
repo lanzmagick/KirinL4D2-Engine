@@ -1,5 +1,6 @@
 #include "kirin/c_api.h"
 #include "kirin/model_inspector.hpp"
+#include "kirin/smd_validator.hpp"
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -141,5 +142,28 @@ int main(){
         gltf.string().c_str(),api_export.string().c_str(),"api_model",api_error,sizeof(api_error));
     if(api_status!=KIRIN_STATUS_OK||!fs::exists(api_export/"api_model.smd")||
        !fs::exists(api_export/"api_model.qc"))return 26;
+    const auto smd_report=kirin::source::validate_smd_file(exported/"test_model.smd");
+    if(!smd_report.valid||smd_report.bone_count!=1||smd_report.triangle_count!=1)return 27;
+    char smd_error[256]={};
+    if(kirin_validate_smd((exported/"test_model.smd").string().c_str(),
+                          smd_error,sizeof(smd_error))!=KIRIN_STATUS_OK)return 28;
+    const fs::path invalid_smd=root/"invalid.smd";
+    if(!text_file(invalid_smd,"version 1\nnodes\n0 \"root\" 9\nend\n"))return 29;
+    if(kirin::source::validate_smd_file(invalid_smd).valid)return 30;
+    const fs::path forward_parent_smd=root/"forward_parent.smd";
+    const std::string forward_parent_content=
+        "version 1\nnodes\n0 \"child\" 1\n1 \"root\" -1\nend\n"
+        "skeleton\ntime 0\n0 0 0 0 0 0 0\n1 0 0 0 0 0 0\nend\n"
+        "triangles\nmaterial\n"
+        "0 0 0 0 0 0 1 0 0 0\n"
+        "0 1 0 0 0 0 1 1 0 0\n"
+        "0 0 0 1 0 0 1 0 1 0\nend\n";
+    if(!text_file(forward_parent_smd,forward_parent_content))return 31;
+    const auto forward_report=kirin::source::validate_smd_file(forward_parent_smd);
+    if(!forward_report.valid||forward_report.bone_count!=2)return 32;
+    const fs::path cyclic_smd=root/"cyclic.smd";
+    if(!text_file(cyclic_smd,"version 1\nnodes\n0 \"a\" 1\n1 \"b\" 0\nend\n"))return 33;
+    if(kirin::source::validate_smd_file(cyclic_smd).valid)return 34;
+
     fs::remove_all(root);std::error_code ignored;fs::remove(outside,ignored);return 0;
 }
