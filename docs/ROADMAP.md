@@ -69,3 +69,14 @@ hasil dianggap playable.
 2. Add source texture conversion and VMT generation using user-supplied tools.
 3. Test with actual L4D2 compiler and game assets.
 4. Validate compiled model in game before creating Studio integration.
+
+
+## Status v0.4.0 - generic SMD rig retarget
+- [x] Read source and target SMD reference skeletons, including skeleton-only target rigs.
+- [x] Explicit source-to-target bone-name mapping with complete mapping validation.
+- [x] Transform source vertices and normals into target rig reference pose.
+- [x] Merge and renormalize weights when bones map to the same target bone.
+- [x] Validate the generated SMD and emit a matching starter QC.
+- [x] Expose retarget through CLI and C API with identity/offset regression tests.
+- [ ] Validate against a real L4D2 survivor reference rig with a reviewed bone map.
+- [ ] Verify retargeted model using the actual target L4D2 Source compiler and in-game loader.

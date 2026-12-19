@@ -1,7 +1,7 @@
 #pragma once
 namespace kirin {
 inline constexpr int kEngineApiVersion = 1;
-inline constexpr const char* kEngineVersion = "0.3.4";
+inline constexpr const char* kEngineVersion = "0.4.0";
 enum class PipelineStage {
     ImportModel, InspectMesh, InspectSkeleton, DetectBody, MapSkeleton,
     SkinMesh, PrepareMaterials, ExportSource, CompileSourceModel, PackageZip

@@ -3,6 +3,7 @@
 #include "kirin/engine.hpp"
 #include "kirin/model_inspector.hpp"
 #include "kirin/smd_validator.hpp"
+#include "kirin/smd_retargeter.hpp"
 #include "kirin/zip.hpp"
 #include <algorithm>
 #include <exception>
@@ -180,6 +181,35 @@ kirin_status kirin_validate_smd(const char* smd_file,char* error,size_t error_ca
         return KIRIN_STATUS_INTERNAL_ERROR;
     } catch(...) {
         write_message(error,error_capacity,"Unknown SMD validation error");
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    }
+}
+
+
+kirin_status kirin_retarget_source_smd(
+    const char* source_smd,const char* target_rig_smd,const char* mapping_file,
+    const char* output_directory,const char* model_name,char* error,size_t error_capacity) {
+    if(error&&error_capacity)error[0]='\0';
+    if(!source_smd||!source_smd[0]||!target_rig_smd||!target_rig_smd[0]||
+       !mapping_file||!mapping_file[0]||!output_directory||!output_directory[0]||
+       !model_name||!model_name[0]) {
+        write_message(error,error_capacity,"Source SMD, target rig, mapping, output directory and model name are required");
+        return KIRIN_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        std::string message;
+        const auto status=kirin::source::retarget_smd_file(
+            fs::path(source_smd),fs::path(target_rig_smd),fs::path(mapping_file),
+            fs::path(output_directory),model_name,message);
+        if(status==kirin::source::RetargetStatus::Success)return KIRIN_STATUS_OK;
+        write_message(error,error_capacity,message);
+        if(status==kirin::source::RetargetStatus::IoError)return KIRIN_STATUS_IO_ERROR;
+        return KIRIN_STATUS_VALIDATION_FAILED;
+    } catch(const std::exception& exception) {
+        write_message(error,error_capacity,exception.what());
+        return KIRIN_STATUS_INTERNAL_ERROR;
+    } catch(...) {
+        write_message(error,error_capacity,"Unknown SMD retargeting error");
         return KIRIN_STATUS_INTERNAL_ERROR;
     }
 }

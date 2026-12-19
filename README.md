@@ -49,3 +49,22 @@ Studio: UI Godot, file picker, import/preview 3D dan adapter GDExtension/JNI.
 
 Studio belum disentuh. VPK kekal di luar skop. Kod/data proprietari Valve tidak
 perlu dimasukkan ke repo. Lihat docs/ROADMAP.md dan docs/STUDIO_INTEGRATION.md.
+
+
+## SMD rig retargeting
+
+Create a target reference SMD containing the target rig's nodes and skeleton
+sections. Its triangles section may be empty. Create a UTF-8 mapping file with
+one exact source-to-target bone-name pair per line:
+
+    source_bone_name=target_bone_name
+
+Then run:
+
+    ./build/kirin_retarget_smd source.smd target_rig.smd bone-map.txt ./retargeted character
+
+Every source bone must be mapped, target names must be unique, and the output SMD
+is validated again. Multiple source bones can map to one target bone; weights
+are merged and renormalized. The Engine does not include Valve survivor assets or
+assume a built-in bone map. A real L4D2 reference rig and in-game tests are still
+required before calling a result playable.

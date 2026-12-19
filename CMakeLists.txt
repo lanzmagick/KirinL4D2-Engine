@@ -13,7 +13,7 @@ add_library(kirin_l4d2_engine STATIC
     src/addon_validator.cpp
     src/model_inspector.cpp
     src/model_exporter.cpp
-    src/smd_validator.cpp
+    src/smd_validator.cpp src/smd_retargeter.cpp
     src/cgltf_impl.cpp
     src/c_api.cpp
 )
@@ -26,7 +26,7 @@ if(KIRIN_BUILD_SHARED)
     add_library(kirin_l4d2_engine_shared SHARED
         src/engine.cpp src/zip.cpp src/addon_validator.cpp
         src/model_inspector.cpp src/model_exporter.cpp
-        src/smd_validator.cpp src/cgltf_impl.cpp src/c_api.cpp)
+        src/smd_validator.cpp src/smd_retargeter.cpp src/cgltf_impl.cpp src/c_api.cpp)
     target_include_directories(kirin_l4d2_engine_shared PUBLIC include PRIVATE third_party/cgltf)
     target_compile_features(kirin_l4d2_engine_shared PUBLIC cxx_std_17)
     target_compile_definitions(kirin_l4d2_engine_shared PRIVATE KIRIN_ENGINE_BUILD)
@@ -45,6 +45,8 @@ if(KIRIN_BUILD_CLI)
     target_link_libraries(kirin_model_export PRIVATE kirin_l4d2_engine)
     add_executable(kirin_validate_smd tools/kirin_validate_smd.cpp)
     target_link_libraries(kirin_validate_smd PRIVATE kirin_l4d2_engine)
+    add_executable(kirin_retarget_smd tools/kirin_retarget_smd.cpp)
+    target_link_libraries(kirin_retarget_smd PRIVATE kirin_l4d2_engine)
 endif()
 
 if(KIRIN_BUILD_TESTS)
@@ -58,6 +60,11 @@ if(KIRIN_BUILD_TESTS)
     add_executable(test_model_inspector tests/test_model_inspector.cpp)
     target_link_libraries(test_model_inspector PRIVATE kirin_l4d2_engine)
     add_test(NAME model_inspector COMMAND test_model_inspector)
+
+    add_executable(test_smd_retargeter tests/test_smd_retargeter.cpp)
+    target_link_libraries(test_smd_retargeter PRIVATE kirin_l4d2_engine)
+    add_test(NAME smd_retargeter COMMAND test_smd_retargeter)
+
     if(KIRIN_BUILD_SHARED)
         add_executable(test_c_api tests/test_c_api.cpp)
         target_link_libraries(test_c_api PRIVATE kirin_l4d2_engine_shared)
