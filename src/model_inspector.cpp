@@ -74,10 +74,6 @@ cgltf_result safe_file_read(const cgltf_memory_options*,const cgltf_file_options
         const std::string input(path);
         const fs::path lexical=fs::absolute(fs::path(input)).lexically_normal();
         const bool main_file=(lexical==ctx->source);
-        if(!main_file&&input.find('\\')!=std::string::npos) {
-            ctx->error="Backslash is not allowed in external buffer paths";
-            return cgltf_result_io_error;
-        }
         if(!main_file&&(!inside(lexical,ctx->root)||contains_symlink(lexical,ctx->root))) {
             ctx->error="External buffer escapes the model folder or uses a symlink";
             return cgltf_result_io_error;

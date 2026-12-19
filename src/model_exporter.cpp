@@ -127,10 +127,6 @@ cgltf_result safe_read(const cgltf_memory_options*,const cgltf_file_options* opt
         const std::string raw(path);
         const fs::path lexical=fs::absolute(fs::path(raw)).lexically_normal();
         const bool main=lexical==ctx->source;
-        if(!main&&raw.find('\\')!=std::string::npos) {
-            ctx->error="Backslash in external buffer path";
-            return cgltf_result_io_error;
-        }
         if(!main){
             const auto rel=lexical.lexically_relative(ctx->root);
             if(rel.empty()||rel.is_absolute()||*rel.begin()==".."){ctx->error="External buffer escapes model directory";return cgltf_result_io_error;}
