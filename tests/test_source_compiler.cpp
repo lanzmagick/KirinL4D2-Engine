@@ -5,19 +5,25 @@
 #include <iostream>
 #include <iterator>
 #include <string>
-#ifndef KIRIN_FAKE_STUDIOMDL
-#error KIRIN_FAKE_STUDIOMDL must identify the fake compiler executable
-#endif
 namespace fs=std::filesystem;
 bool write_text(const fs::path& p,const std::string& value){
  fs::create_directories(p.parent_path());std::ofstream out(p,std::ios::binary);
  out.write(value.data(),static_cast<std::streamsize>(value.size()));return !!out;
 }
-int main(){
+int main(int argc,char** argv){
+ if(argc<1||argv==nullptr||argv[0]==nullptr)return 18;
+#if defined(_WIN32)
+ const fs::path fake_name="fake_studiomdl.exe";
+#else
+ const fs::path fake_name="fake_studiomdl";
+#endif
+ const fs::path compiler=fs::absolute(fs::path(argv[0])).parent_path()/fake_name;
+ if(!fs::is_regular_file(compiler)){
+  std::cerr<<"Fake compiler not found next to test binary: "<<compiler<<'\n';return 19;
+ }
  const fs::path root=fs::temp_directory_path()/"kirin source compiler test";
  std::error_code ec;fs::remove_all(root,ec);fs::create_directories(root/"game",ec);if(ec)return 1;
  if(!write_text(root/"game"/"gameinfo.txt","GameInfo {}\n"))return 2;
- const fs::path compiler=KIRIN_FAKE_STUDIOMDL;
  const fs::path qc=root/"valid.qc";
  if(!write_text(qc,"$modelname \"models/kirin/test.mdl\"\n"))return 3;
  const fs::path log=root/"logs"/"compiler.log";

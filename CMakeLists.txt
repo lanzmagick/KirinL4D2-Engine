@@ -70,8 +70,6 @@ if(KIRIN_BUILD_TESTS)
     add_executable(fake_studiomdl tests/fake_studiomdl.cpp)
     add_executable(test_source_compiler tests/test_source_compiler.cpp)
     target_link_libraries(test_source_compiler PRIVATE kirin_l4d2_engine)
-    target_compile_definitions(test_source_compiler PRIVATE
-        KIRIN_FAKE_STUDIOMDL="$<TARGET_FILE:fake_studiomdl>")
     add_dependencies(test_source_compiler fake_studiomdl)
     add_test(NAME source_compiler_launcher COMMAND test_source_compiler)
 
