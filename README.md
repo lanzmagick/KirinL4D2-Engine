@@ -12,7 +12,8 @@ Sudah tersedia:
 - Parser glTF 2.0 / GLB 2.0 dengan buffer BIN, data URI base64 dan external buffer
   lokal dalam folder model.
 - Semakan POSITION, NORMAL, TEXCOORD_0, JOINTS/WEIGHTS, index dan bounds.
-- Eksport reference SMD dan starter QC melalui C API dan CLI.
+- Eksport reference SMD, starter QC dan materials.json melalui C API dan CLI.
+- Manifest material merekod faktor PBR, alpha, sidedness, sampler, texture transform dan URI imej lokal yang selamat.
 - SMD validator v1: semak node hierarchy, reference pose, triangle, nilai finite dan weight links.
 - Exporter menjalankan structural self-check ke atas SMD sementara sebelum memasang output.
 - Penukaran paksi glTF Y-up ke SMD Z-up, hierarchy bone, inverse-bind skinning,
@@ -38,7 +39,7 @@ dan dikompilasi dengan studiomdl. Fail SMD/QC tidak bermaksud model playable.
     ./build/kirin_model_export /path/to/model.glb ./export my_character
     ./build/kirin_validate_smd ./export/my_character.smd
 
-Eksport menghasilkan my_character.smd dan my_character.qc. QC menunjuk kepada
+Eksport menghasilkan my_character.smd, my_character.qc dan materials.json. QC menunjuk kepada
 models/kirin/my_character.mdl serta models/kirin untuk material. Letakkan VMT
 dan VTF yang sah di laluan material tersebut sebelum compile.
 

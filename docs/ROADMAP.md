@@ -89,3 +89,16 @@ hasil dianggap playable.
 - [x] Regression for many-to-one bone mapping and merged normalized weights.
 - [x] Regression for no leftover temporary files after successful retarget.
 - [ ] Validate retargeted model against a real L4D2 survivor rig and in-game.
+
+
+## Status v0.5.0 - source material manifest
+- [x] Export materials.json beside SMD and QC.
+- [x] Record metallic-roughness PBR factors, base colour, emissive, alpha and sidedness.
+- [x] Record base-colour, metallic-roughness, normal, occlusion and emissive texture views.
+- [x] Record sampler and texture-coordinate transform metadata.
+- [x] Store embedded image metadata without duplicating base64 content.
+- [x] Validate external image URI as a relative local path, rejecting traversal, URL and symlink paths.
+- [x] Mark safe-but-missing image references instead of downloading them.
+- [x] Parse manifest JSON and check PBR/texture fields in CI.
+- [ ] Convert source images to VTF using a user-provided compatible texture compiler.
+- [ ] Generate and validate matching VMT files and test them in L4D2.

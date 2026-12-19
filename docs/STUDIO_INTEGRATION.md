@@ -51,3 +51,7 @@ Engine can inspect geometry, export one-skin reference SMD/QC and validate SMD v
 retargeted against a real survivor rig, generated VTF/VMT, invoked a real
 Source model compiler build or validated playability. Studio integration remains on hold until those Engine
 steps are completed.
+
+
+The material manifest does not convert images to VTF or produce final VMT files.
+Those remain on the Engine roadmap and must be tested with compatible tools.

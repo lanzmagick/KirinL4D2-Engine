@@ -46,8 +46,12 @@ jobs:
               "asset":{"version":"2.0"}, "scene":0, "scenes":[{"nodes":[0]}],
               "nodes":[{"mesh":0,"skin":0,"children":[1]},{"name":"root_joint"}],
               "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,
-                  "TEXCOORD_0":2,"JOINTS_0":3,"WEIGHTS_0":4},"indices":5}]}],
-              "skins":[{"joints":[1]}], "buffers":[{"byteLength":len(b)}],
+                  "TEXCOORD_0":2,"JOINTS_0":3,"WEIGHTS_0":4},"indices":5,"material":0}]}],
+              "skins":[{"joints":[1]}],
+              "images":[{"uri":"textures/body.png"},{"uri":"../outside.png"}],
+              "textures":[{"source":0},{"source":1}],
+              "materials":[{"name":"body","pbrMetallicRoughness":{"baseColorFactor":[0.8,0.7,0.6,1.0],"metallicFactor":0.2,"roughnessFactor":0.7,"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}],
+              "buffers":[{"byteLength":len(b)}],
               "bufferViews":[
                   {"buffer":0,"byteOffset":0,"byteLength":36},
                   {"buffer":0,"byteOffset":36,"byteLength":36},
@@ -69,6 +73,9 @@ jobs:
           glb = (struct.pack("<III", 0x46546C67, 2, 12+8+len(j)+8+len(padded))
                  + struct.pack("<II", len(j), 0x4E4F534A) + j
                  + struct.pack("<II", len(padded), 0x004E4942) + padded)
+          import os
+          os.makedirs("textures", exist_ok=True)
+          open("textures/body.png", "wb").write(b"texture fixture")
           open("fixture.glb", "wb").write(glb)
           PY
           ./build/kirin_model_inspect fixture.glb
@@ -78,6 +85,11 @@ jobs:
           ./build/kirin_model_export fixture.glb export ci_fixture
           test -s export/ci_fixture.smd
           test -s export/ci_fixture.qc
+          test -s export/materials.json
+          python3 -m json.tool export/materials.json > /dev/null
+          grep -q '"base_color_factor"' export/materials.json
+          grep -q 'external_local' export/materials.json
+          grep -q 'rejected_path' export/materials.json
           grep -q '^version 1$' export/ci_fixture.smd
           grep -q '^nodes$' export/ci_fixture.smd
           grep -q '^skeleton$' export/ci_fixture.smd

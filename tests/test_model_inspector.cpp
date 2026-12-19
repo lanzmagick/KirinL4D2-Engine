@@ -41,7 +41,9 @@ std::string json(const std::string& uri,std::size_t size){
     return R"json({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
 "nodes":[{"mesh":0,"skin":0,"children":[1]},{"name":"root_joint"}],
 "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,
-"JOINTS_0":3,"WEIGHTS_0":4},"indices":5}]}],"skins":[{"joints":[1]}],
+"JOINTS_0":3,"WEIGHTS_0":4},"indices":5,"material":0}]}],"skins":[{"joints":[1]}],
+"images":[{"uri":"textures/body.png"},{"uri":"../outside.png"}],"textures":[{"source":0},{"source":1}],
+"materials":[{"name":"body","pbrMetallicRoughness":{"baseColorFactor":[0.8,0.7,0.6,1.0],"metallicFactor":0.2,"roughnessFactor":0.7,"baseColorTexture":{"index":0}},"normalTexture":{"index":1}}],
 "buffers":[)json"+buffer+R"json(],"bufferViews":[
 {"buffer":0,"byteOffset":0,"byteLength":36,"target":34962},
 {"buffer":0,"byteOffset":36,"byteLength":36,"target":34962},
@@ -82,6 +84,10 @@ int main(){
     const fs::path root=fs::temp_directory_path()/"kirin_model_inspector_test";
     fs::remove_all(root);fs::create_directories(root);
     const auto data=binary();
+    const fs::path texture_dir=root/"textures";
+    fs::create_directories(texture_dir);
+    if(!text_file(texture_dir/"body.png","local texture fixture"))return 38;
+
     const std::string uri="data:application/octet-stream;base64,"+b64(data);
     const auto gltf=root/"valid.gltf";
     if(!text_file(gltf,json(uri,data.size())))return 1;
@@ -134,6 +140,16 @@ int main(){
     if(qc.find("$modelname \"models/kirin/test_model.mdl\"")==std::string::npos||
        qc.find("$body \"body\" \"test_model.smd\"")==std::string::npos||
        qc.find("$sequence \"idle\" \"test_model.smd\" fps 30")==std::string::npos)return 24;
+    std::ifstream manifest_file(exported/"materials.json",std::ios::binary);
+    const std::string manifest((std::istreambuf_iterator<char>(manifest_file)),
+                               std::istreambuf_iterator<char>());
+    if(manifest.find("\"schema_version\": 1")==std::string::npos||
+       manifest.find("\"name\":\"body\"")==std::string::npos||
+       manifest.find("\"workflow\":\"metallic_roughness\"")==std::string::npos||
+       manifest.find("\"base_color_factor\":[0.800000012")==std::string::npos||
+       manifest.find("\"uri\":\"textures/body.png\"")==std::string::npos||
+       manifest.find("\"source\":\"rejected_path\",\"uri\":null")==std::string::npos)return 39;
+
     if(kirin::model::export_source_files(gltf,exported,"../escape",export_error)!=
        kirin::model::ExportStatus::UnsupportedModel)return 25;
     const fs::path api_export=root/"api_export";
@@ -141,7 +157,8 @@ int main(){
     const auto api_status=kirin_export_model_source(
         gltf.string().c_str(),api_export.string().c_str(),"api_model",api_error,sizeof(api_error));
     if(api_status!=KIRIN_STATUS_OK||!fs::exists(api_export/"api_model.smd")||
-       !fs::exists(api_export/"api_model.qc"))return 26;
+       !fs::exists(api_export/"api_model.qc")||
+       !fs::exists(api_export/"materials.json"))return 26;
     const auto smd_report=kirin::source::validate_smd_file(exported/"test_model.smd");
     if(!smd_report.valid||smd_report.bone_count!=1||smd_report.triangle_count!=1)return 27;
     char smd_error[256]={};
