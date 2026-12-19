@@ -72,7 +72,7 @@ int main(){
  const auto multi_status=kirin::source::retarget_smd_file(
    multi_source,target,multi_map,multi_output,"merged_weights",error);
  if(multi_status!=kirin::source::RetargetStatus::Success){
-  std::cerr<<"Many-to-one mapping failed: "<<error<<'\\n';return 17;
+  std::cerr<<"Many-to-one mapping failed: "<<error<<'\n';return 17;
  }
  const fs::path multi_smd=multi_output/"merged_weights.smd";
  const auto multi_report=kirin::source::validate_smd_file(multi_smd,true);
