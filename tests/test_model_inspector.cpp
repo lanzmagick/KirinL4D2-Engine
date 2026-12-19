@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <iostream>
 #include <string>
 #include <vector>
 namespace fs=std::filesystem;
