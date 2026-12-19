@@ -52,3 +52,20 @@ Saiz payload dan output dihadkan. Symlink dan laluan keluar folder ditolak.
 Eksport menolak multi-skin, morph targets dan bone scale/shear supaya transform
 tidak hilang secara senyap. Round-trip dan studiomdl masih diperlukan sebelum
 hasil dianggap playable.
+
+ 
+## Status v0.3.4 - SMD structural validation
+- [x] SMD v1 parser for node, skeleton, triangle and vertex records.
+- [x] Validate parent IDs and reject cyclic bone hierarchies.
+- [x] Validate finite transforms, vertex attributes, bone links and normalized weights.
+- [x] Enforce file, line, bone, influence and triangle limits.
+- [x] Exporter validates temporary SMD before installing SMD/QC.
+- [x] Expose validation through CLI and C API.
+- [x] Regression tests for generated SMD, invalid parent and forward-parent hierarchy.
+- [ ] Validate generated output through the actual L4D2 Source model compiler.
+
+## Current Engine-only work
+1. Add reviewed target-survivor rig inputs and explicit retarget mapping.
+2. Add source texture conversion and VMT generation using user-supplied tools.
+3. Test with actual L4D2 compiler and game assets.
+4. Validate compiled model in game before creating Studio integration.

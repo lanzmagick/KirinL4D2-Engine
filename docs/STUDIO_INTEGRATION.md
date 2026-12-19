@@ -47,7 +47,7 @@ Keep this adapter in the Studio repository.
 
 ## Current limitations
 
-Engine can inspect geometry and export one-skin reference SMD/QC. It has not yet
-retargeted to survivor templates, generated VTF/VMT, invoked studiomdl or
-validated playability. Studio integration remains on hold until those Engine
+Engine can inspect geometry, export one-skin reference SMD/QC and validate SMD v1 structure. It has not yet
+retargeted against a real survivor rig, generated VTF/VMT, invoked a real
+Source model compiler build or validated playability. Studio integration remains on hold until those Engine
 steps are completed.

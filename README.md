@@ -4,7 +4,7 @@ Enjin native C++ untuk KirinL4D2-Studio (Android). Matlamatnya ialah menyediakan
 pipeline model karakter Left 4 Dead 2 secara offline dan menghasilkan ZIP untuk
 alat ZIP→VPK milik pengguna.
 
-## Status v0.3.3 - Source export and self-validation
+## Status v0.3.4 - Source export and SMD validation
 
 Sudah tersedia:
 - C++17 / CMake static library dan shared library libkirin_l4d2_engine.so.
@@ -12,7 +12,9 @@ Sudah tersedia:
 - Parser glTF 2.0 / GLB 2.0 dengan buffer BIN, data URI base64 dan external buffer
   lokal dalam folder model.
 - Semakan POSITION, NORMAL, TEXCOORD_0, JOINTS/WEIGHTS, index dan bounds.
-- Eksport reference SMD serta starter QC melalui C API dan CLI.
+- Eksport reference SMD dan starter QC melalui C API dan CLI.
+- SMD validator v1: semak node hierarchy, reference pose, triangle, nilai finite dan weight links.
+- Exporter menjalankan structural self-check ke atas SMD sementara sebelum memasang output.
 - Penukaran paksi glTF Y-up ke SMD Z-up, hierarchy bone, inverse-bind skinning,
   normals, UV0, material labels dan vertex influence weights.
 - Had 128 joints, 8 influence per vertex dan satu juta triangle untuk eksport.
@@ -34,6 +36,7 @@ dan dikompilasi dengan studiomdl. Fail SMD/QC tidak bermaksud model playable.
     ./build/kirin_zip /path/to/prepared-addon /path/to/addon.zip
     ./build/kirin_model_inspect /path/to/model.glb
     ./build/kirin_model_export /path/to/model.glb ./export my_character
+    ./build/kirin_validate_smd ./export/my_character.smd
 
 Eksport menghasilkan my_character.smd dan my_character.qc. QC menunjuk kepada
 models/kirin/my_character.mdl serta models/kirin untuk material. Letakkan VMT
