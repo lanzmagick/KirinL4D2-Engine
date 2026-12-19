@@ -97,7 +97,13 @@ int main(){
     const auto gltf=root/"valid.gltf";
     if(!text_file(gltf,json(uri,data.size())))return fail_test(1);
     const auto a=kirin::model::inspect(gltf);
-    if(!a.valid()||a.format!="gltf")return fail_test(2);
+    if(!a.valid()||a.format!="gltf") {
+        std::cerr<<"Initial glTF inspection failed; format="<<a.format
+                 <<" issue_count="<<a.issues.size()<<'\\n';
+        for(const auto& item:a.issues)
+            std::cerr<<item.code<<": "<<item.message<<'\\n';
+        return fail_test(2);
+    }
     if(a.mesh_count!=1||a.primitive_count!=1||a.vertex_count!=3||a.index_count!=3||
        a.triangle_count!=1||a.node_count!=2||a.skin_count!=1||a.joint_count!=1||
        a.skinned_mesh_count!=1||a.skinned_vertex_count!=3||a.normal_vertex_count!=3||
