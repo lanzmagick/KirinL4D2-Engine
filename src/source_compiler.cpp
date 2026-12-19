@@ -117,7 +117,8 @@ bool resolve_model_output(const fs::path& qc,const fs::path& game,
   error="Model output directory resolves outside game folder";return false;
  }
  if(!no_symlinks(game,canonical_parent,error))return false;
- for(const auto& candidate:{mdl,fs::path(mdl).replace_extension(".vvd"),
+ fs::path vvd_candidate=mdl;vvd_candidate.replace_extension(".vvd");
+ for(const auto& candidate:{mdl,vvd_candidate,
      mdl.parent_path()/(mdl.stem().string()+".dx90.vtx"),
      mdl.parent_path()/(mdl.stem().string()+".dx80.vtx"),
      mdl.parent_path()/(mdl.stem().string()+".sw.vtx"),
